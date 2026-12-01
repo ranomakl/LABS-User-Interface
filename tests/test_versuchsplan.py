@@ -1,7 +1,7 @@
 """Versuchsplan-Leser (app/experiments/versuchsplan.py) ohne Flask und ohne Datenbank.
 Lauf: .venv/Scripts/python -m unittest tests.test_versuchsplan -v   (im Ordner LABS-User-Interface)
 
-Die Vorlage wird mit openpyxl nachgebaut (gleiche Beschriftungen und Zellen wie die Datei der Chemiker,
+Die Vorlage wird mit openpyxl nachgebaut (gleiche Beschriftungen und Zellen wie die Datei des Labors,
 Werte statt Formeln). Liegt die echte Vorlage unter tests/data/*.xlsx, wird sie zusaetzlich geprueft."""
 import glob
 import io

@@ -1,14 +1,14 @@
-"""Versuchsplan der Chemiker (Excel-Vorlage mit festen Zellen) lesen und daraus die Parameter einer Routine
+"""Versuchsplan des Labors (Excel-Vorlage mit festen Zellen) lesen und daraus die Parameter einer Routine
 vorbelegen (Stufe 1 + 2 aus docs/konzept_excel_versuchsplan_10-11-2026.md im Backend-Repo).
 
 Die Zuordnung Zelle -> Parameter steht NICHT im Code, sondern in YAML-Dateien unter versuchsplan_vorlagen/
 (eine Datei je Vorlage, darin je Routine ein Block). Eine Vorlage wird an ihren Beschriftungen erkannt
 (Abschnitt `erkennung`: Zelle -> erwarteter Text), nicht an einer Versionszelle - so bleibt die Vorlage der
-Chemiker unveraendert, und eine verschobene Zeile faellt trotzdem auf (Rafael, 18.11.2026).
+Bediener unveraendert, und eine verschobene Zeile faellt trotzdem auf (18.11.2026).
 
 Grundsaetze:
 - Es wird NIE ein Lauf angelegt oder gestartet. Das Ergebnis belegt nur das Formular "Add run" vor; der
-  Chemiker prueft, aendert und drueckt selbst "Add" und spaeter "Submit Stage".
+  Bediener prueft, aendert und drueckt selbst "Add" und spaeter "Submit Stage".
 - Fehlt ein Wert in der Vorlage oder gibt es fuer einen Parameter keine Zuordnung, bleibt das Feld leer und
   wird als Hinweis gemeldet. Kein stiller Standardwert.
 - Formelzellen liefern nur den von Excel zuletzt gespeicherten Wert (openpyxl data_only=True). Ist der leer,
@@ -32,7 +32,7 @@ _ZELLE = re.compile(r"^(?P<blatt>[^!]+)!(?P<zelle>[A-Z]{1,3}[0-9]{1,6})(?::(?P<b
 
 
 class VorlageFehler(Exception):
-    """Datei ist keine bekannte Vorlage oder nicht auswertbar. Die Meldung ist fuer den Chemiker gedacht."""
+    """Datei ist keine bekannte Vorlage oder nicht auswertbar. Die Meldung ist fuer den Bediener gedacht."""
 
 
 @dataclass

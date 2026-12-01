@@ -182,5 +182,5 @@ app/bayesian/Archive/
 **/__pycache__/
 .matplotlib-cache/
 .joblib-cache/
-# echte Excel-Vorlagen der Chemiker nur lokal fuer tests/test_versuchsplan.py
+# echte Excel-Vorlagen des Labors nur lokal fuer tests/test_versuchsplan.py
 tests/data/*.xlsx

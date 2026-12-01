@@ -1,10 +1,10 @@
-# Zuordnung: Excel-Versuchsplan der Chemiker -> Routinenparameter in LABS (18.11.2026).
+# Zuordnung: Excel-Versuchsplan des Labors -> Routinenparameter in LABS (18.11.2026).
 #
 # Vorlage: Experiment_<Nr>_flow_cell_...xlsx (Kolbe-Elektrolyse, Flusszelle), Blaetter Setup_parameter,
 # Exp_preparation, Exp_protocol, Exp_postprocessing, Analytics. Untersucht an docs/versuchsplanung_26174-26177.zip
 # (Backend-Repo). Alle Zellangaben: Blatt!Zelle. Bereiche: Blatt!A3:A17.
 #
-# Die Vorlage wird an den Beschriftungen in `erkennung` erkannt (Rafael 18.11.2026: Vorlage soll unveraendert
+# Die Vorlage wird an den Beschriftungen in `erkennung` erkannt (18.11.2026: Vorlage soll unveraendert
 # bleiben, keine Versionszelle). Verschiebt jemand eine Zeile, passt die Beschriftung nicht mehr und die Datei
 # wird abgelehnt statt still falsche Werte zu liefern.
 #
@@ -17,7 +17,7 @@
 # Parameter der Routine ohne Eintrag hier bleiben leer und werden gemeldet ("von Hand eintragen").
 
 vorlage:
-  name: Kolbe Flusszelle (Vorlage der Chemiker, Stand 10/2026)
+  name: Kolbe Flusszelle (Vorlage des Labors, Stand 10/2026)
   erkennung:
     Setup_parameter!A1: Experiment number
     Setup_parameter!A9: one- or two-chamber
@@ -118,9 +118,9 @@ routinen:
 
   # ---------------------------------------------------------------- Messstand II: Ansetzen der Loesung
   # Carbonsaeure: die Vorlage rechnet drei Saeuren (n-C4, n-C6, n-C8) einzeln aus; an Port 6 haengt die fertige
-  # Mischung (Rafael 18.11.2026) -> die drei Volumina werden addiert.
-  # Leitsalz: die Vorlage gibt Na2SO4 in Gramm, LABS dosiert nur Fluessigkeiten -> offen (Frage an den Chemiker,
-  # docs/fragen_chemiker_excel_vorlage_18-11-2026.txt im Backend-Repo), vol_leitsalz bleibt leer.
+  # Mischung (18.11.2026) -> die drei Volumina werden addiert.
+  # Leitsalz: die Vorlage gibt Na2SO4 in Gramm, LABS dosiert nur Fluessigkeiten -> offen (fachliche Frage,
+  # docs/fragen_excel_vorlage_18-11-2026.txt im Backend-Repo), vol_leitsalz bleibt leer.
   ansatz:
     parameter:
       vol_wasser:        { zelle: Exp_preparation!B5, einheit_vorlage: mL, einheit_routine: mL, runden: 2,

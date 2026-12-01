@@ -3,7 +3,7 @@
 Eingang: die Originaldatei (Bytes), der Block `ausgabe/<routine>` aus der Zuordnungsdatei
 (versuchsplan_vorlagen/*.yml), lauf.json und values.json des Laufs (vom Backend ueber /api/run_log) und
 die Parameter des Laufs. Ausgang: die befuellte Kopie (Bytes) und ein Protokoll (Liste von Saetzen), das dem
-Chemiker sagt, was geschrieben wurde und was nicht.
+Bediener sagt, was geschrieben wurde und was nicht.
 
 Das Original wird nie veraendert. openpyxl behaelt Formeln und Formate, verliert aber Diagramme und Bilder -
 die Vorlage hat keine (Stand 10/2026).
