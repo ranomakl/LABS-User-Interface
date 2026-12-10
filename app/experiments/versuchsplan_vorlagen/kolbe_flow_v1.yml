@@ -2,15 +2,25 @@
 #
 # Vorlage: Experiment_<Nr>_flow_cell_...xlsx (Kolbe-Elektrolyse, Flusszelle), Blaetter Setup_parameter,
 # Exp_preparation, Exp_protocol, Exp_postprocessing, Analytics. Untersucht an docs/versuchsplanung_26174-26177.zip
-# (Backend-Repo). Alle Zellangaben: Blatt!Zelle. Bereiche: Blatt!A3:A17.
+# (Backend-Repo).
 #
-# Die Vorlage wird an den Beschriftungen in `erkennung` erkannt (18.11.2026: Vorlage soll unveraendert
-# bleiben, keine Versionszelle). Verschiebt jemand eine Zeile, passt die Beschriftung nicht mehr und die Datei
-# wird abgelehnt statt still falsche Werte zu liefern.
+# Suche statt fester Zellen (Anmerkung des Labors, 10.12.2026): ein Wert wird ueber
+#     suche: [Blatt, Eintrag in Spalte A]
+# gefunden und aus Spalte B derselben Zeile gelesen. Eingefuegte oder verschobene Zeilen aendern nichts.
+#   - Vergleich: Gross/Klein und Leerzeichen am Rand egal. Erst der ganze Eintrag; gibt es den nicht, genau eine
+#     Zelle, die mit dem Text BEGINNT (z.B. "n-butanoic acid" fuer "n-butanoic acid (MW: 88.1 ...)").
+#   - Steht der Eintrag nicht oder mehrfach im Blatt, bleibt das Feld leer und die Anzeige sagt warum (z.B.
+#     "time point" steht im Blatt Analytics viermal) - es wird nie geraten.
+#   - Anderer Wert als Spalte B: spalte: C. Andere Suchspalte: suchspalte: D.
+#   - Eine feste Zelle geht weiterhin: zelle: Blatt!B5.
+#
+# Die Vorlage wird daran erkannt, dass die Eintraege unter `erkennung` (Blatt -> Liste) in Spalte A stehen
+# (18.11.2026: Vorlage soll unveraendert bleiben, keine Versionszelle).
 #
 # Je Parameter:
-#   zelle            eine Zelle                       zellen: Bereich -> mit `trenner` verbunden (Standard ';')
-#   summe            Liste von Zellen, wird addiert    text: true -> Wert unveraendert als Text
+#   suche            [Blatt, Eintrag] -> Spalte B      zelle: feste Zelle Blatt!B5
+#   summe            Liste von Suchen/Zellen, addiert  zahlen: Blatt!A -> alle Zahlen der Spalte, mit `trenner`
+#   zellen           fester Bereich Blatt!A3:A17       text: true -> Wert unveraendert als Text
 #   faktor           Umrechnung (z.B. mA -> A)         runden / ganzzahl: Darstellung
 #   einheit_vorlage  nur Doku                          einheit_routine: wird gegen die Einheit der Station geprueft
 #   hinweis          Text fuer die Anzeige
@@ -19,24 +29,29 @@
 vorlage:
   name: Kolbe Flusszelle (Vorlage des Labors, Stand 10/2026)
   erkennung:
-    Setup_parameter!A1: Experiment number
-    Setup_parameter!A9: one- or two-chamber
-    Setup_parameter!A18: flow rate
-    Setup_parameter!A23: Carboxylic acid concentration
-    Setup_parameter!A26: pH value
-    Setup_parameter!A27: Pool volume
-    Setup_parameter!A29: Measurement mode (potentiostatic / galvanostatic)
-    Setup_parameter!A30: voltage/current
-    Setup_parameter!A33: Duration (regarding z = 1 & galvanostatic)
-    Exp_preparation!A5: Water (part 1)
-    Exp_preparation!A6: "n-butanoic acid (MW: 88.1 g mol^-1; Density: 0.96 g mL^-1)"
-    Exp_preparation!A12: "+ NaOH (10 M)"
-    Exp_preparation!A17: "+ supporting electrolyte Na2SO4 (MW: 142.04 g mol^-1)"
-    Exp_protocol!A1: "cumul. Time [min]"
-    Analytics!A3: microGC method
-    Analytics!A12: N2 purging before electrolysis
+    Setup_parameter:
+      - Experiment number
+      - one- or two-chamber
+      - flow rate
+      - Carboxylic acid concentration
+      - pH value
+      - Pool volume
+      - Measurement mode
+      - voltage/current
+      - Duration
+    Exp_preparation:
+      - Water (part 1)
+      - n-butanoic acid
+      - "+ NaOH (10 M)"
+      - "+ supporting electrolyte Na2SO4"
+    Exp_protocol:
+      - "cumul. Time [min]"
+      - After Electrolysis
+    Analytics:
+      - microGC method
+      - N2 purging before electrolysis
   pruefungen:
-    - zelle: Setup_parameter!B29
+    - suche: [Setup_parameter, Measurement mode]
       erwartet: galvanostatic
       meldung: die Kolbe-Routinen fahren Konstantstrom (galvanostatisch)
 
@@ -44,76 +59,76 @@ routinen:
 
   # ---------------------------------------------------------------- Messstand I: Kolbe-Elektrolyse
   kolbe_elektrolyse_gc:
-    nur_wenn: { zelle: Setup_parameter!B9, wert: One-Chamber }
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
     parameter:
-      versuch:     { zelle: Setup_parameter!B1, text: true, hinweis: Versuchsnummer, auch Praefix der GC-Dateien }
-      rate:        { zelle: Setup_parameter!B18, einheit_vorlage: mL/min, einheit_routine: mL/min }
-      current:     { zelle: Setup_parameter!B30, einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
+      versuch:     { suche: [Setup_parameter, Experiment number], text: true, hinweis: Versuchsnummer, auch Praefix der GC-Dateien }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min }
+      current:     { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
                      hinweis: Vorlage in mA, Routine in A }
-      minutes:     { zelle: Setup_parameter!B33, einheit_vorlage: min, einheit_routine: min, runden: 1,
+      minutes:     { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
                      hinweis: Formel in der Vorlage (Dauer aus Konzentration, Strom, FE) }
-      gc_minutes:  { zellen: Exp_protocol!A3:A17, trenner: ";", ganzzahl: true,
+      gc_minutes:  { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
                      hinweis: "GC-Messzeitpunkte = Zeitraster des Protokollblatts; 0 eintragen = Dauermessung" }
       # max_voltage steht nicht in der Vorlage -> bleibt leer, von Hand eintragen
 
   kolbe_elektrolyse_2k:
-    nur_wenn: { zelle: Setup_parameter!B9, wert: Two-Chamber }
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: Two-Chamber }
     parameter:
-      versuch:     { zelle: Setup_parameter!B1, text: true }
-      rate:        { zelle: Setup_parameter!B18, einheit_vorlage: mL/min, einheit_routine: mL/min }
-      current:     { zelle: Setup_parameter!B30, einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4 }
-      minutes:     { zelle: Setup_parameter!B33, einheit_routine: min, runden: 1 }
-      gc_minutes:  { zellen: Exp_protocol!A3:A17, trenner: ";", ganzzahl: true }
+      versuch:     { suche: [Setup_parameter, Experiment number], text: true }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min }
+      current:     { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4 }
+      minutes:     { suche: [Setup_parameter, Duration], einheit_routine: min, runden: 1 }
+      gc_minutes:  { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true }
       # max_voltage, rate_anolyte: nicht in der Vorlage
 
   kolbe_elektrolyse:
     parameter:
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
-      current:     { zelle: Setup_parameter!B30, einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4 }
-      minutes:     { zelle: Setup_parameter!B33, einheit_routine: min, runden: 1 }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
+      current:     { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4 }
+      minutes:     { suche: [Setup_parameter, Duration], einheit_routine: min, runden: 1 }
 
   kolbe_elektrolyse_ph:
     parameter:
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
-      current:     { zelle: Setup_parameter!B30, einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4 }
-      minutes:     { zelle: Setup_parameter!B33, einheit_routine: min, runden: 1 }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
+      current:     { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4 }
+      minutes:     { suche: [Setup_parameter, Duration], einheit_routine: min, runden: 1 }
 
   kolbe_elektrolyse_3x:
     parameter:
-      versuch:     { zelle: Setup_parameter!B1, text: true }
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
-      minutes:     { zelle: Setup_parameter!B33, einheit_routine: min, runden: 1 }
-      gc_minutes:  { zellen: Exp_protocol!A3:A17, trenner: ";", ganzzahl: true }
+      versuch:     { suche: [Setup_parameter, Experiment number], text: true }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
+      minutes:     { suche: [Setup_parameter, Duration], einheit_routine: min, runden: 1 }
+      gc_minutes:  { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true }
       # current_z1..z3, max_voltage, rate_anolyte: nicht in der Vorlage (ein Strom fuer drei Zellen?)
 
   kolbe_n2_spuelung:
     parameter:
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
-      minutes:     { zelle: Analytics!B12, einheit_vorlage: min, einheit_routine: min, hinweis: N2-Spuelung vor der Elektrolyse }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
+      minutes:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min, hinweis: N2-Spuelung vor der Elektrolyse }
 
   kolbe_n2_spuelung_3x:
     parameter:
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
-      minutes:     { zelle: Analytics!B12, einheit_routine: min }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
+      minutes:     { suche: [Analytics, N2 purging before electrolysis], einheit_routine: min }
 
   kolbe_pumpe_zeit:
     parameter:
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
       # minutes: Umwaelzzeit steht nicht in der Vorlage
 
   kolbe_pumpe_zeit_3x:
     parameter:
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
 
   kolbe_gas_zaehlen_pumpe:
     parameter:
-      rate:        { zelle: Setup_parameter!B18, einheit_routine: mL/min }
+      rate:        { suche: [Setup_parameter, flow rate], einheit_routine: mL/min }
       # minutes: die Vorlage gibt fuer die N2-Spuelung NACH der Elektrolyse ein Volumen (Analytics!B13, mLn), keine Zeit
 
   kolbe_gc_messung:
     parameter:
-      method:      { zelle: Analytics!B3, text: true, hinweis: Methodenname muss am microGC existieren }
-      name:        { zelle: Setup_parameter!B1, text: true, hinweis: "Versuchsnummer; Zusatz wie _rep1 von Hand" }
+      method:      { suche: [Analytics, microGC method], text: true, hinweis: Methodenname muss am microGC existieren }
+      name:        { suche: [Setup_parameter, Experiment number], text: true, hinweis: "Versuchsnummer; Zusatz wie _rep1 von Hand" }
       # tags: nicht in der Vorlage (z.B. Kolbe;MP)
 
   # ---------------------------------------------------------------- Messstand II: Ansetzen der Loesung
@@ -123,31 +138,33 @@ routinen:
   # docs/fragen_excel_vorlage_18-11-2026.txt im Backend-Repo), vol_leitsalz bleibt leer.
   ansatz:
     parameter:
-      vol_wasser:        { zelle: Exp_preparation!B5, einheit_vorlage: mL, einheit_routine: mL, runden: 2,
+      vol_wasser:        { suche: [Exp_preparation, "Water (part 1)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
                            hinweis: "Water (part 1) = Pool/2" }
-      vol_carbonsaeure:  { summe: [Exp_preparation!B6, Exp_preparation!B7, Exp_preparation!B8], einheit_routine: mL, runden: 2,
+      vol_carbonsaeure:  { summe: [[Exp_preparation, n-butanoic acid], [Exp_preparation, n-Hexanoic acid], [Exp_preparation, n-Octanoic acid]], einheit_routine: mL, runden: 2,
                            hinweis: "Summe n-C4 + n-C6 + n-C8 (fertige Mischung an Port 6)" }
-      vol_naoh:          { zelle: Exp_preparation!B12, einheit_vorlage: mL, einheit_routine: mL, runden: 2,
+      vol_naoh:          { suche: [Exp_preparation, "+ NaOH (10 M)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
                            hinweis: "10 M NaOH, Handeintrag in der Vorlage (aequimolar zur Carbonsaeure)" }
-      ziel_ph:           { zelle: Setup_parameter!B26, einheit_routine: pH }
-      zielvolumen:       { zelle: Setup_parameter!B27, einheit_vorlage: mL, einheit_routine: mL }
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
       # vol_leitsalz: Na2SO4 in g (Exp_preparation!B17) - Umrechnung offen
       # toleranz, vol_gross, vol_klein, wartezeit_ph_messung, pause_zugabe: Regelparameter, nicht in der Vorlage
 
   ph_regelung:
     parameter:
-      ziel_ph:           { zelle: Setup_parameter!B26, einheit_routine: pH }
-      zielvolumen:       { zelle: Setup_parameter!B27, einheit_vorlage: mL, einheit_routine: mL }
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
       # toleranz, vol_gross, vol_klein, wartezeit_ph_messung, startvolumen: nicht in der Vorlage
 
 # ======================================================================================================
 # Stufe 3 (18.11.2026): Messwerte eines fertigen Laufs in eine KOPIE der Datei schreiben (Download auf der
 # Stage-Seite). Je Routine der Teil der Vorlage, der zu ihr gehoert. Observable = "geraet.observable" wie in
 # values.json des Laufs (Namen aus config.yml / config.messstand2.yml).
-#   zeitraster: Zeilen mit Zeit in Spalte A (Minuten ab Laufstart), je Spalte eine Observable
+#   zeitraster: alle Zeilen mit einer Zahl in der Zeitspalte A (Minuten ab Laufstart), je Spalte eine Observable
 #     art: wert (naechster Messwert, max. toleranz_s entfernt) | differenz_zu_t0 (z.B. Gaszaehler)
-#     ende: Zeile "After Electrolysis" -> letzter Wert des Laufs
-#   zellen: einzelne Zellen; quelle: startdatum | startzeit | endzeit | lauf | vermerk
+#     ende: Zeile mit dem Eintrag "After Electrolysis" -> letzter Wert des Laufs
+#   zellen: einzelne Zellen, gefunden wie oben ueber suche: [Blatt, Eintrag] (+ spalte, Standard B); der
+#           Schluessel ist dann nur ein Name. Feste Zelle: Schluessel Blatt!B5 ohne suche.
+#           quelle: startdatum | startzeit | endzeit | lauf | vermerk
 #           oder observable + art (letzter | erster) [+ minus_parameter: Laufparameter abziehen]
 ausgabe:
 
@@ -155,7 +172,6 @@ ausgabe:
     zeitraster: &kolbe_zeitraster
       blatt: Exp_protocol
       zeit_spalte: A
-      zeilen: 3-17
       einheit: min
       toleranz_s: 60
       spalten: &kolbe_spalten
@@ -166,12 +182,12 @@ ausgabe:
         G: { observable: liquiline.temperature_value, art: wert, runden: 1 }   # Temperatur [degC]
         # E (kumuliertes H2) nur mit GC-Daten - noch nicht
       ende:
-        zeile: 18                                                              # "After Electrolysis"
+        suche: After Electrolysis
         spalten: { C: liquiline.ph_ch1_value, D: liquiline.conductivity_value, F: psu1.voltage, G: liquiline.temperature_value }
         runden: 3
     zellen:
-      Setup_parameter!B2: { quelle: startdatum }
-      Exp_protocol!H3: { quelle: vermerk }
+      datum: { suche: [Setup_parameter, Experiment date], quelle: startdatum }
+      Exp_protocol!H3: { quelle: vermerk }                                     # feste Zelle rechts neben dem Raster
 
   # Zwei-Kammer-Zelle: seit 19.11.2026 misst mfc3 (MFM3) das Anolytgas, mfc1 (MFM1) das Katholytgas.
   # Spalte B bleibt wie bei den anderen Routinen das Anolytgas, also hier mfc3.
@@ -188,23 +204,23 @@ ausgabe:
 
   kolbe_n2_spuelung:
     zellen:
-      Exp_protocol!C2: { observable: liquiline.ph_ch1_value, art: letzter, runden: 2 }        # "Before": pH
-      Exp_protocol!D2: { observable: liquiline.conductivity_value, art: letzter, runden: 3 }  # "Before": Leitfaehigkeit
+      ph_vorher: { suche: [Exp_protocol, Before], spalte: C, observable: liquiline.ph_ch1_value, art: letzter, runden: 2 }        # "Before": pH
+      leitfaehigkeit_vorher: { suche: [Exp_protocol, Before], spalte: D, observable: liquiline.conductivity_value, art: letzter, runden: 3 }  # "Before": Leitfaehigkeit
 
   kolbe_n2_spuelung_3x:
     zellen:
-      Exp_protocol!C2: { observable: liquiline.ph_ch1_value, art: letzter, runden: 2 }
-      Exp_protocol!D2: { observable: liquiline.conductivity_value, art: letzter, runden: 3 }
+      ph_vorher: { suche: [Exp_protocol, Before], spalte: C, observable: liquiline.ph_ch1_value, art: letzter, runden: 2 }
+      leitfaehigkeit_vorher: { suche: [Exp_protocol, Before], spalte: D, observable: liquiline.conductivity_value, art: letzter, runden: 3 }
 
   # Messstand II: Ansetzen. dosed_ml zaehlt ALLES dosierte Reagenz (Leitsalz, Carbonsaeure, NaOH, Regel-Dosen
   # Base UND Saeure); fuer "NaOH (10 M)" werden die festen Zugaben Leitsalz/Carbonsaeure abgezogen.
   ansatz:
     zellen:
-      Exp_preparation!B12: { observable: pump1.dosed_ml, art: letzter, minus_parameter: [vol_carbonsaeure, vol_leitsalz],
+      naoh: { suche: [Exp_preparation, "+ NaOH (10 M)"], observable: pump1.dosed_ml, art: letzter, minus_parameter: [vol_carbonsaeure, vol_leitsalz],
                              runden: 3, hinweis: "enthaelt auch die Saeure-Dosen der pH-Regelung" }
-      Exp_preparation!B18: { observable: liquiline.ph_value, art: letzter, runden: 2 }      # final pH
-      Setup_parameter!B2: { quelle: startdatum }
+      end_ph: { suche: [Exp_preparation, final pH], observable: liquiline.ph_value, art: letzter, runden: 2 }
+      datum: { suche: [Setup_parameter, Experiment date], quelle: startdatum }
 
   ph_regelung:
     zellen:
-      Exp_preparation!B18: { observable: liquiline.ph_value, art: letzter, runden: 2 }
+      end_ph: { suche: [Exp_preparation, final pH], observable: liquiline.ph_value, art: letzter, runden: 2 }

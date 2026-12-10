@@ -16,6 +16,12 @@ Rechenarten (`art`):
 Quellen fuer einzelne Zellen (`quelle`): startdatum, startzeit, endzeit, lauf (Lauf-ID), vermerk.
 `minus_parameter: [a, b]` zieht die genannten Laufparameter vom Ergebnis ab (z.B. dosiertes NaOH =
 alles dosierte Reagenz minus feste Zugaben).
+
+Zielzelle (10.12.2026, Suche statt fester Zellen): unter `zellen` ist der Schluessel entweder eine Zellangabe
+(Blatt!B5) oder ein freier Name, und der Eintrag nennt `suche: [Blatt, Eintrag in Spalte A]` (+ `spalte`,
+Standard B) - geschrieben wird in die Zeile, in der der Eintrag steht (versuchsplan.zeile_finden). Steht der
+Eintrag nicht im Blatt, bleibt die Zelle leer und das Protokoll sagt es. Im Zeitraster gelten ohne `zeilen`
+alle Zeilen mit einer Zahl in der Zeitspalte; `ende` nennt `suche: After Electrolysis` statt einer Zeilennummer.
 """
 from __future__ import annotations
 
@@ -24,6 +30,8 @@ import io
 import re
 
 import openpyxl
+
+from .versuchsplan import EintragFehlt, zeile_finden
 
 _ZELLE = re.compile(r"^(?P<blatt>[^!]+)!(?P<zelle>[A-Z]{1,3}[0-9]{1,6})$")
 
@@ -138,8 +146,11 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
     raster = ausgabe.get("zeitraster")
     if raster:
         ws = blatt(raster["blatt"])
-        von, bis = (int(x) for x in str(raster.get("zeilen", "3-17")).split("-"))
         zeit_spalte = raster.get("zeit_spalte", "A")
+        if raster.get("zeilen"):
+            von, bis = (int(x) for x in str(raster["zeilen"]).split("-"))
+        else:
+            von, bis = 1, ws.max_row                      # alle Zeilen mit einer Zahl in der Zeitspalte
         faktor = 60.0 if raster.get("einheit", "min") == "min" else 1.0
         toleranz = float(raster.get("toleranz_s", 60))
         geschrieben, leer = 0, 0
@@ -162,21 +173,40 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
                          + (f", {leer} Zeitpunkte liegen nach dem Laufende und bleiben leer" if leer else "") + ".")
         ende = raster.get("ende")
         if ende:
-            n = 0
-            for spalte, observable in (ende.get("spalten") or {}).items():
-                wert, _ = observable_wert({"observable": observable, "art": "letzter", "runden": ende.get("runden")})
-                if wert is not None:
-                    ws[f"{spalte}{ende['zeile']}"] = wert
-                    n += 1
-            protokoll.append(f"{raster['blatt']} Zeile {ende['zeile']} (nach dem Lauf): {n} letzte Werte eingetragen.")
+            try:
+                ende_zeile = zeile_finden(ws, ende["suche"], zeit_spalte) if "suche" in ende else int(ende["zeile"])
+            except EintragFehlt as exc:
+                ende_zeile = None
+                protokoll.append(f"Werte nach dem Lauf nicht eingetragen: {exc}.")
+            if ende_zeile is not None:
+                n = 0
+                for spalte, observable in (ende.get("spalten") or {}).items():
+                    wert, _ = observable_wert({"observable": observable, "art": "letzter", "runden": ende.get("runden")})
+                    if wert is not None:
+                        ws[f"{spalte}{ende_zeile}"] = wert
+                        n += 1
+                protokoll.append(f"{raster['blatt']} Zeile {ende_zeile} (nach dem Lauf): {n} letzte Werte eingetragen.")
 
     # -- einzelne Zellen ---------------------------------------------------------------------------------
     for ref, zu in (ausgabe.get("zellen") or {}).items():
-        m = _ZELLE.match(ref)
-        if not m:
-            raise BefuellenFehler(f"Zuordnungsdatei: {ref!r} ist keine Zelle der Form Blatt!B5")
-        ws = blatt(m.group("blatt"))
-        zelle = m.group("zelle")
+        if "suche" in zu:
+            try:
+                blattname, eintrag = zu["suche"]
+            except (TypeError, ValueError):
+                raise BefuellenFehler(f"Zuordnungsdatei: suche bei {ref!r} muss [Blatt, Eintrag] sein")
+            ws = blatt(blattname)
+            try:
+                zelle = f"{zu.get('spalte', 'B')}{zeile_finden(ws, eintrag, zu.get('suchspalte', 'A'))}"
+            except EintragFehlt as exc:
+                protokoll.append(f"{ref} bleibt leer: {exc}.")
+                continue
+            ref = f"{blattname}!{zelle} ({eintrag})"
+        else:
+            m = _ZELLE.match(ref)
+            if not m:
+                raise BefuellenFehler(f"Zuordnungsdatei: {ref!r} ist keine Zelle der Form Blatt!B5 und hat keine suche")
+            ws = blatt(m.group("blatt"))
+            zelle = m.group("zelle")
         quelle = zu.get("quelle")
         if quelle:
             start = _dt.datetime.fromtimestamp(t0)

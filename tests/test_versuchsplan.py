@@ -3,6 +3,7 @@ Lauf: .venv/Scripts/python -m unittest tests.test_versuchsplan -v   (im Ordner L
 
 Die Vorlage wird mit openpyxl nachgebaut (gleiche Beschriftungen und Zellen wie die Datei des Labors,
 Werte statt Formeln). Liegt die echte Vorlage unter tests/data/*.xlsx, wird sie zusaetzlich geprueft."""
+import copy
 import glob
 import io
 import os
@@ -20,6 +21,7 @@ HIER = Path(__file__).parent
 # Zellen und Werte wie in Experiment_26174_flow_cell_opt_cond_max_1-chamber_rep_1.xlsx
 SETUP = {
     "A1": "Experiment number", "B1": 26174,
+    "A2": "Experiment date",
     "A9": "one- or two-chamber", "B9": "One-Chamber",
     "A18": "flow rate", "B18": 100, "C18": "[mL min^-1]",
     "A23": "Carboxylic acid concentration", "B23": 1.5,
@@ -36,6 +38,7 @@ PREP = {
     "A8": "n-Octanoic acid (MW: 144.2 g mol^-1; Density: 0.91 g mL^-1)", "B8": 1.9807692307692308,
     "A12": " + NaOH (10 M)",            # B12 leer: Handeintrag
     "A17": " + supporting electrolyte Na2SO4 (MW: 142.04 g mol^-1)", "B17": 3.551,
+    "A18": "final pH (Tolerance of +- 0.2)",
 }
 PROTOKOLL = {"A1": "cumul. Time [min]", "A2": "Before", "A18": "After Electrolysis", "A19": "After Acidification",
              "A20": "After Purging"}
@@ -45,8 +48,9 @@ ANALYTICS = {"A3": "microGC method", "B3": "MicroGC_standard_method_calibrated_0
              "A12": "N2 purging before electrolysis", "B12": 10}
 
 
-def vorlage_bauen(**aenderungen) -> io.BytesIO:
-    """Nachgebaute Vorlage als Datei im Speicher. aenderungen: {"Setup_parameter!B9": "Two-Chamber", ...}"""
+def vorlage_bauen(zeile_einfuegen=None, **aenderungen) -> io.BytesIO:
+    """Nachgebaute Vorlage als Datei im Speicher. aenderungen: {"Setup_parameter!B9": "Two-Chamber", ...}
+    zeile_einfuegen: {Blatt: Zeilennummer} - dort wird (nach den aenderungen) eine leere Zeile eingefuegt."""
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     for name, zellen in (("Setup_parameter", SETUP), ("Exp_preparation", PREP), ("Exp_protocol", PROTOKOLL),
@@ -57,6 +61,8 @@ def vorlage_bauen(**aenderungen) -> io.BytesIO:
     for ref, wert in aenderungen.items():
         blatt, zelle = ref.split("!")
         wb[blatt][zelle] = wert
+    for blatt, zeile in (zeile_einfuegen or {}).items():
+        wb[blatt].insert_rows(zeile)
     puffer = io.BytesIO()
     wb.save(puffer)
     puffer.seek(0)
@@ -81,12 +87,70 @@ class ErkennungTests(unittest.TestCase):
         self.assertIn("ansatz", plan.routinen())
         self.assertIn("kolbe_elektrolyse_gc", plan.routinen())
 
-    def test_verschobene_zeile_wird_abgelehnt(self):
+    def test_fehlender_eintrag_wird_abgelehnt(self):
         datei = vorlage_bauen(**{"Setup_parameter!A27": "Reactor volume"})
         with self.assertRaises(vp.VorlageFehler) as ctx:
             vp.Versuchsplan.laden(datei, "x.xlsx")
-        self.assertIn("Setup_parameter!A27", str(ctx.exception))
+        self.assertIn("Setup_parameter", str(ctx.exception))
         self.assertIn("Pool volume", str(ctx.exception))
+
+    def test_erkennung_mit_fester_zelle_geht_weiter(self):
+        plan = vp.Versuchsplan.laden(vorlage_bauen(), "x.xlsx")
+        self.assertEqual(plan._erkennung_pruefen({"Setup_parameter!A27": "pool volume"}), [])
+        self.assertEqual(len(plan._erkennung_pruefen({"Setup_parameter!A27": "flow rate"})), 1)
+
+
+class SucheTests(unittest.TestCase):
+    """Suche statt fester Zellen (10.12.2026): Blatt + Eintrag in Spalte A -> Wert aus Spalte B derselben Zeile."""
+
+    def test_eingefuegte_zeilen_aendern_nichts(self):
+        verschoben = vorlage_bauen(zeile_einfuegen={"Setup_parameter": 3, "Exp_preparation": 2, "Analytics": 1,
+                                                    "Exp_protocol": 2})
+        plan = vp.Versuchsplan.laden(verschoben, "x.xlsx")
+        original = vp.Versuchsplan.laden(vorlage_bauen(), "x.xlsx")
+        for routine in ("kolbe_elektrolyse_gc", "ansatz", "kolbe_n2_spuelung"):
+            self.assertEqual(plan.fuer_routine(routine, ROUTINEN[routine]).werte,
+                             original.fuer_routine(routine, ROUTINEN[routine]).werte, routine)
+        zeile = {z.parameter: z for z in plan.fuer_routine("kolbe_elektrolyse_gc", ROUTINEN["kolbe_elektrolyse_gc"]).zeilen}
+        self.assertEqual(zeile["rate"].zelle, "Setup_parameter!B19")        # gefunden, eine Zeile tiefer
+        self.assertEqual(zeile["rate"].bezeichnung, "flow rate")
+
+    def test_aufloesen(self):
+        plan = vp.Versuchsplan.laden(vorlage_bauen(), "x.xlsx")
+        self.assertEqual(plan.aufloesen(["Setup_parameter", "flow rate"]), "Setup_parameter!B18")
+        self.assertEqual(plan.aufloesen(["Setup_parameter", "  FLOW   Rate "]), "Setup_parameter!B18")
+        self.assertEqual(plan.aufloesen(["Setup_parameter", "flow rate"], spalte="C"), "Setup_parameter!C18")
+        self.assertEqual(plan.aufloesen(["Exp_preparation", "n-butanoic acid"]), "Exp_preparation!B6")   # Anfang
+        self.assertEqual(plan.aufloesen(["Exp_preparation", "+ NaOH (10 M)"]), "Exp_preparation!B12")  # Leerzeichen davor
+        self.assertEqual(plan.aufloesen("Setup_parameter!B5"), "Setup_parameter!B5")                    # feste Zelle bleibt
+
+    def test_ganzer_eintrag_geht_vor_anfang(self):
+        datei = vorlage_bauen(**{"Setup_parameter!A40": "flow rate (old)", "Setup_parameter!B40": 1})
+        self.assertEqual(vp.Versuchsplan.laden(datei, "x.xlsx").aufloesen(["Setup_parameter", "flow rate"]),
+                         "Setup_parameter!B18")
+
+    def test_eintrag_fehlt_oder_mehrfach(self):
+        plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Analytics!A21": "time point", "Analytics!A32": "time point"}), "x.xlsx")
+        with self.assertRaises(vp.EintragFehlt) as ctx:
+            plan.aufloesen(["Analytics", "time point"])
+        self.assertIn("mehrfach", str(ctx.exception))
+        self.assertIn("21, 32", str(ctx.exception))
+        with self.assertRaises(vp.EintragFehlt) as ctx:
+            plan.aufloesen(["Analytics", "gibt es nicht"])
+        self.assertIn("steht nicht", str(ctx.exception))
+        with self.assertRaises(vp.VorlageFehler):
+            plan.aufloesen(["Kein_Blatt", "flow rate"])
+
+    def test_fehlender_eintrag_laesst_nur_dieses_feld_leer(self):
+        plan = vp.Versuchsplan.laden(vorlage_bauen(), "x.xlsx")
+        plan.vorlage = copy.deepcopy(plan.vorlage)         # Zuordnung sucht einen Eintrag, den die Datei nicht hat
+        plan.vorlage["routinen"]["kolbe_gc_messung"]["parameter"]["method"]["suche"] = ["Analytics", "microGC method (new)"]
+        e = plan.fuer_routine("kolbe_gc_messung", {"method": "", "name": "", "tags": ""})
+        self.assertEqual(e.werte, {"name": "26174"})
+        self.assertEqual(e.offen, ["method", "tags"])
+        zeile = {z.parameter: z for z in e.zeilen}
+        self.assertIn("microGC method", zeile["method"].hinweis)
+        self.assertIn("von Hand", zeile["method"].hinweis)
 
     def test_keine_excel_datei(self):
         with self.assertRaises(vp.VorlageFehler):

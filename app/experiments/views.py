@@ -344,7 +344,7 @@ def _render_stage(stage_id, vorbelegung=None, plan=None):
 @experiments_blueprint.route("/upload_versuchsplan/<int:stage_id>", methods=["POST"])
 @login_required
 def upload_versuchsplan(stage_id):
-    """Excel-Versuchsplan des Labors (feste Zellen) lesen und das Formular "Add run" damit vorbelegen.
+    """Excel-Versuchsplan des Labors (Werte ueber Blatt + Eintrag in Spalte A gesucht) lesen und das Formular "Add run" damit vorbelegen.
     Legt KEINEN Lauf an: der Bediener prueft die Werte und drueckt selbst "Add" (Konzept 10.11.2026, Stufe 1+2).
     Zuordnung Zelle -> Parameter: app/experiments/versuchsplan_vorlagen/*.yml."""
     stage = Stage.query.get_or_404(stage_id)

@@ -111,6 +111,45 @@ class AnsatzBefuellenTests(unittest.TestCase):
         self.assertTrue(any("bleibt leer" in s for s in protokoll), protokoll)
 
 
+class SucheBefuellenTests(unittest.TestCase):
+    """Suche statt fester Zellen (10.12.2026): mit eingefuegten Zeilen landen die Werte beim selben Eintrag."""
+
+    def test_kolbe_mit_eingefuegten_zeilen(self):
+        vorlage = vorlage_bauen(zeile_einfuegen={"Exp_protocol": 2, "Setup_parameter": 1}).getvalue()
+        lauf, values = kolbe_lauf()
+        b, protokoll = vb.befuellen(vorlage, "kolbe_elektrolyse_gc", ausgabe_block("kolbe_elektrolyse_gc"), lauf, values)
+        wb = openpyxl.load_workbook(io.BytesIO(b))
+        ws = wb["Exp_protocol"]
+        self.assertEqual(ws["A10"].value, 60)                               # 60 min steht jetzt in Zeile 10
+        self.assertAlmostEqual(ws["C10"].value, 9.5 - 60 / 219, places=2)
+        self.assertAlmostEqual(ws["C18"].value, 8.5, places=2)              # 219 min, Zeile 18 statt 17
+        self.assertEqual(ws["A19"].value, "After Electrolysis")
+        self.assertAlmostEqual(ws["C19"].value, 8.5, places=2)              # letzter Wert beim Eintrag, nicht in Zeile 18
+        self.assertEqual(ws["F19"].value, 4.0)
+        self.assertEqual(wb["Setup_parameter"]["A3"].value, "Experiment date")
+        self.assertIsNotNone(wb["Setup_parameter"]["B3"].value)             # Datum beim Eintrag
+        self.assertEqual(wb["Setup_parameter"]["B2"].value, 26174)             # Versuchsnummer nicht ueberschrieben
+
+    def test_ansatz_mit_eingefuegter_zeile(self):
+        values = {"pump1": {"dosed_ml": [[T0, 0.0], [T0 + 500, 29.4]]}, "liquiline": {"ph_value": [[T0 + 500, 9.45]]}}
+        lauf = {"experiment_id": "D-Ansatz-3", "starting_time": T0, "finishing_time": T0 + 600,
+                "parameters": {"vol_carbonsaeure": {"value": 17.92, "unit": "mL"}}}
+        vorlage = vorlage_bauen(zeile_einfuegen={"Exp_preparation": 9}).getvalue()
+        b, protokoll = vb.befuellen(vorlage, "ansatz", ausgabe_block("ansatz"), lauf, values)
+        ws = openpyxl.load_workbook(io.BytesIO(b))["Exp_preparation"]
+        self.assertAlmostEqual(ws["B13"].value, 29.4 - 17.92, places=3)     # "+ NaOH (10 M)" eine Zeile tiefer
+        self.assertEqual(ws["B19"].value, 9.45)                             # "final pH ..."
+        self.assertIsNone(ws["B12"].value)
+        self.assertTrue(any("B13" in s and "NaOH" in s for s in protokoll), protokoll)
+
+    def test_eintrag_fehlt_bleibt_leer_mit_meldung(self):
+        lauf = {"experiment_id": "x", "starting_time": T0, "finishing_time": T0 + 10, "parameters": {}}
+        ausgabe = {"zellen": {"end_ph": {"suche": ["Exp_preparation", "gibt es nicht"], "observable": "liquiline.ph_value"}}}
+        b, protokoll = vb.befuellen(vorlage_bauen().getvalue(), "ph_regelung", ausgabe, lauf,
+                                    {"liquiline": {"ph_value": [[T0, 9.0]]}})
+        self.assertTrue(any("end_ph bleibt leer" in s and "gibt es nicht" in s for s in protokoll), protokoll)
+
+
 class FehlerTests(unittest.TestCase):
     def test_ohne_startzeit(self):
         with self.assertRaises(vb.BefuellenFehler):
