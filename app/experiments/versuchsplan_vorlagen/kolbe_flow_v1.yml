@@ -213,7 +213,7 @@ ausgabe:
         D: { observable: liquiline.conductivity_value, art: wert, runden: 3 }  # Leitfaehigkeit [mS/cm]
         F: { observable: psu1.voltage, art: wert, runden: 3 }                  # Zellspannung [V]
         G: { observable: liquiline.temperature_value, art: wert, runden: 1 }   # Temperatur [degC]
-        # E (kumuliertes H2) nur mit GC-Daten - noch nicht
+        # E (kumuliertes H2): nur bei der Zwei-Kammer-Zelle (kolbe_elektrolyse_2k), dort der Katholyt-Gaszaehler
       ende:
         suche: After Electrolysis
         spalten: { C: liquiline.ph_ch1_value, D: liquiline.conductivity_value, F: psu1.voltage, G: liquiline.temperature_value }
@@ -231,6 +231,12 @@ ausgabe:
       spalten:
         <<: *kolbe_spalten
         B: { observable: mfc3.counter, art: differenz_zu_t0, runden: 1 }        # kumuliertes Anolytgas [mLn]
+        # Kumuliertes H2 (Angabe des Labors, 16.12.2026): der zweite Bronkhorst misst das Gas der Kathodenkammer,
+        # Annahme 100 % H2 - die Spalte ist also einfach dessen Zaehler (mfc1 = Katholytgas, Zuordnung 19.11.2026).
+        # Nur wenn im Blatt Analytics "H2 gas measurement" = Yes steht; alles Weitere macht die Auswertung.
+        E: { observable: mfc1.counter, art: differenz_zu_t0, runden: 1,
+             nur_wenn: { suche: [Analytics, H2 gas measurement], wert: "Yes" },
+             hinweis: "Zaehler des Katholytgases, Annahme 100 % H2" }
   kolbe_elektrolyse: *kolbe_ausgabe
   kolbe_elektrolyse_ph: *kolbe_ausgabe
   kolbe_elektrolyse_3x: *kolbe_ausgabe

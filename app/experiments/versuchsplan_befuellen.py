@@ -26,6 +26,10 @@ Quellen fuer einzelne Zellen (`quelle`): startdatum, startzeit, endzeit, lauf (L
 `minus_parameter: [a, b]` zieht die genannten Laufparameter vom Ergebnis ab (z.B. dosiertes NaOH =
 alles dosierte Reagenz minus feste Zugaben).
 
+Spalte nur bei Bedarf (16.12.2026): eine Spalte des Zeitrasters kann `nur_wenn: {suche: [Blatt, Eintrag], wert: Yes}`
+tragen - sie wird nur befuellt, wenn im Plan in Spalte B dieses Eintrags der Wert steht (z.B. kumuliertes H2 nur,
+wenn im Blatt Analytics "H2 gas measurement" = Yes). Sonst bleibt sie leer und das Protokoll sagt es.
+
 Zielzelle (10.12.2026, Suche statt fester Zellen): unter `zellen` ist der Schluessel entweder eine Zellangabe
 (Blatt!B5) oder ein freier Name, und der Eintrag nennt `suche: [Blatt, Eintrag in Spalte A]` (+ `spalte`,
 Standard B) - geschrieben wird in die Zeile, in der der Eintrag steht (versuchsplan.zeile_finden). Steht der
@@ -40,7 +44,7 @@ import re
 
 import openpyxl
 
-from .versuchsplan import EintragFehlt, zeile_finden
+from .versuchsplan import EintragFehlt, VorlageFehler, zeile_finden, _norm
 
 _ZELLE = re.compile(r"^(?P<blatt>[^!]+)!(?P<zelle>[A-Z]{1,3}[0-9]{1,6})$")
 
@@ -199,6 +203,24 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
         faktor = 60.0 if raster.get("einheit", "min") == "min" else 1.0
         toleranz = float(raster.get("toleranz_s", 60))
         geschrieben, leer = 0, 0
+        spalten = {}
+        for spalte, zu in (raster.get("spalten") or {}).items():
+            bedingung = zu.get("nur_wenn")
+            if bedingung:
+                try:
+                    blattname, eintrag = bedingung["suche"]
+                    quelle = blatt(blattname)
+                    gelesen = quelle[f"{bedingung.get('spalte', 'B')}{zeile_finden(quelle, eintrag)}"].value
+                except (VorlageFehler, BefuellenFehler, KeyError, TypeError, ValueError) as exc:
+                    protokoll.append(f"Spalte {spalte} ({zu['observable']}) bleibt leer: {exc}.")
+                    continue
+                if _norm(gelesen) != _norm(bedingung["wert"]):
+                    protokoll.append(f"Spalte {spalte} ({zu['observable']}) bleibt leer: im Plan steht "
+                                     f"'{eintrag}' = {gelesen!r}, eingetragen wird nur bei {bedingung['wert']!r}.")
+                    continue
+                protokoll.append(f"Spalte {spalte} wird befuellt ({zu['observable']}): im Plan steht '{eintrag}' = {gelesen!r}"
+                                 + (f" - {zu['hinweis']}" if zu.get("hinweis") else "") + ".")
+            spalten[spalte] = zu
         for zeile in range(von, bis + 1):
             minuten = ws[f"{zeit_spalte}{zeile}"].value
             if not isinstance(minuten, (int, float)) or isinstance(minuten, bool):
@@ -207,7 +229,7 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
             if t_stop is not None and t > t_stop + toleranz:
                 leer += 1
                 continue                                  # Zeitpunkt nach Laufende: bleibt leer
-            for spalte, zu in (raster.get("spalten") or {}).items():
+            for spalte, zu in spalten.items():
                 zu = dict(zu)
                 zu.setdefault("toleranz_s", toleranz)
                 wert, _ = observable_wert(zu, t)

@@ -238,6 +238,46 @@ class GesamtversuchBefuellenTests(unittest.TestCase):
         self.assertAlmostEqual(ws["C18"].value, 8.5, places=2)
 
 
+class KumuliertesH2Tests(unittest.TestCase):
+    """16.12.2026 (Angabe des Labors): kumuliertes H2 = Zaehler des Katholytgases (zweiter Bronkhorst, Annahme
+    100 % H2), nur bei der Zwei-Kammer-Zelle und nur, wenn im Blatt Analytics 'H2 gas measurement' = Yes steht."""
+
+    def lauf_2k(self):
+        lauf, values = kolbe_lauf()
+        values["mfc3"] = values["mfc1"]                                          # Anolytgas: 0,5 mLn/s
+        values["mfc1"] = {"counter": [[t, 50.0 + 0.25 * (t - T0)] for t, _ in values["mfc3"]["counter"]]}  # Katholytgas
+        return lauf, values
+
+    def befuellt(self, h2):
+        vorlage = vorlage_bauen(**{"Analytics!A15": "H2 gas measurement", "Analytics!B15": h2}).getvalue()
+        b, protokoll = vb.befuellen(vorlage, "kolbe_elektrolyse_2k", ausgabe_block("kolbe_elektrolyse_2k"), *self.lauf_2k())
+        return openpyxl.load_workbook(io.BytesIO(b))["Exp_protocol"], protokoll
+
+    def test_h2_eingetragen_wenn_im_plan_yes(self):
+        ws, protokoll = self.befuellt("Yes")
+        self.assertAlmostEqual(ws["E3"].value, 0.0, places=1)
+        self.assertAlmostEqual(ws["E9"].value, 0.25 * 3600, places=1)           # 60 min Katholytgas
+        self.assertAlmostEqual(ws["B9"].value, 0.5 * 3600, places=1)            # Anolytgas unveraendert in Spalte B
+        self.assertTrue(any("Spalte E wird befuellt" in s and "100 % H2" in s for s in protokoll), protokoll)
+
+    def test_h2_leer_wenn_im_plan_no(self):
+        ws, protokoll = self.befuellt("No")
+        self.assertIsNone(ws["E9"].value)
+        self.assertAlmostEqual(ws["B9"].value, 0.5 * 3600, places=1)
+        self.assertTrue(any("Spalte E" in s and "bleibt leer" in s for s in protokoll), protokoll)
+
+    def test_h2_leer_wenn_der_eintrag_im_plan_fehlt(self):
+        b, protokoll = vb.befuellen(vorlage_bauen().getvalue(), "kolbe_elektrolyse_2k", ausgabe_block("kolbe_elektrolyse_2k"),
+                                    *self.lauf_2k())
+        self.assertIsNone(openpyxl.load_workbook(io.BytesIO(b))["Exp_protocol"]["E9"].value)
+        self.assertTrue(any("Spalte E" in s and "bleibt leer" in s for s in protokoll), protokoll)
+
+    def test_einkammer_hat_keine_h2_spalte(self):
+        vorlage = vorlage_bauen(**{"Analytics!A15": "H2 gas measurement", "Analytics!B15": "Yes"}).getvalue()
+        b, _ = vb.befuellen(vorlage, "kolbe_elektrolyse_gc", ausgabe_block("kolbe_elektrolyse_gc"), *kolbe_lauf())
+        self.assertIsNone(openpyxl.load_workbook(io.BytesIO(b))["Exp_protocol"]["E9"].value)
+
+
 class FehlerTests(unittest.TestCase):
     def test_ohne_startzeit(self):
         with self.assertRaises(vb.BefuellenFehler):
