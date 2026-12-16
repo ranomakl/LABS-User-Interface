@@ -195,7 +195,10 @@ routinen:
 #   zellen: einzelne Zellen, gefunden wie oben ueber suche: [Blatt, Eintrag] (+ spalte, Standard B); der
 #           Schluessel ist dann nur ein Name. Feste Zelle: Schluessel Blatt!B5 ohne suche.
 #           quelle: startdatum | startzeit | endzeit | lauf | vermerk
-#           oder observable + art (letzter | erster) [+ minus_parameter: Laufparameter abziehen]
+#           oder observable + art (letzter | erster | vor_start) [+ minus_parameter: Laufparameter abziehen]
+#   nullpunkt: {observable, ueber} (16.12.2026, Gesamtroutine): t = 0 des Zeitrasters ist der erste Messwert
+#           ueber der Schwelle (Netzteil an), das Ende der letzte; `ende` nimmt die Werte dort, vor_start den
+#           letzten Wert davor. Ohne nullpunkt gilt wie bisher Laufstart bis Laufende.
 ausgabe:
 
   kolbe_elektrolyse_gc: &kolbe_ausgabe
@@ -254,3 +257,31 @@ ausgabe:
   ph_regelung:
     zellen:
       end_ph: { suche: [Exp_preparation, final pH], observable: liquiline.ph_value, art: letzter, runden: 2 }
+
+  # Messstand II, Gesamtversuch (16.12.2026): der Lauf beginnt mit dem Ansatz, die Elektrolyse spaeter - der
+  # nullpunkt (Netzteil an) ist t = 0 des Protokollblatts. Observablen von Messstand II: Gaszaehler mfc2, pH
+  # liquiline.ph_value, Spannung psu1.voltage; Leitfaehigkeit und Temperatur misst die Liquiline dort nicht.
+  # dosed_ml beginnt bei jeder Zugabe neu (das Post-Handling dosiert spaeter Cyclohexan) -> Stand VOR der Elektrolyse.
+  gesamtversuch_1k:
+    nullpunkt: { observable: psu1.current, ueber: 0.01 }
+    zeitraster:
+      blatt: Exp_protocol
+      zeit_spalte: A
+      einheit: min
+      toleranz_s: 60
+      spalten:
+        B: { observable: mfc2.counter, art: differenz_zu_t0, runden: 1 }      # kumuliertes Gasvolumen [mLn] seit Netzteil an
+        C: { observable: liquiline.ph_value, art: wert, runden: 2 }           # pH
+        F: { observable: psu1.voltage, art: wert, runden: 3 }                 # Zellspannung [V]
+      ende:
+        suche: After Electrolysis
+        spalten: { C: liquiline.ph_value, F: psu1.voltage }
+        runden: 3
+    zellen:
+      datum: { suche: [Setup_parameter, Experiment date], quelle: startdatum }
+      ph_vorher: { suche: [Exp_protocol, Before], spalte: C, observable: liquiline.ph_value, art: vor_start, runden: 2 }
+      naoh: { suche: [Exp_preparation, "+ NaOH (10 M)"], observable: pump1.dosed_ml, art: vor_start, minus_parameter: [vol_carbonsaeure, vol_leitsalz],
+              runden: 3, hinweis: "enthaelt auch die Saeure-Dosen der pH-Regelung" }
+      end_ph: { suche: [Exp_preparation, final pH], observable: liquiline.ph_value, art: vor_start, runden: 2,
+                hinweis: "pH nach Ansatz und Spuelung, direkt vor der Elektrolyse" }
+      Exp_protocol!H3: { quelle: vermerk }                                     # feste Zelle rechts neben dem Raster

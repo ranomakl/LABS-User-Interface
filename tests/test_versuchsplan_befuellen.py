@@ -150,6 +150,94 @@ class SucheBefuellenTests(unittest.TestCase):
         self.assertTrue(any("end_ph bleibt leer" in s and "gibt es nicht" in s for s in protokoll), protokoll)
 
 
+def gesamt_lauf(ansatz_min=40, elektrolyse_min=219, post_min=30, takt_s=10):
+    """Gesamtversuch an Messstand II: Ansatz (pH steigt auf 9,5; 29,4 mL dosiert), dann Elektrolyse (Netzteil an,
+    pH faellt linear auf 8,5, Gaszaehler 0,5 mLn/s, vorher schon 300 mLn von der Spuelung), dann Post-Handling
+    (Netzteil aus, dosed_ml beginnt mit dem Cyclohexan neu, pH irgendwo)."""
+    t_el = T0 + ansatz_min * 60
+    t_aus = t_el + elektrolyse_min * 60
+    t_fertig = t_aus + post_min * 60
+    ts = [T0 + i * takt_s for i in range(int((t_fertig - T0) / takt_s) + 1)]
+
+    def ph(t):
+        if t < t_el:
+            return 3.0 + 6.5 * min(1.0, (t - T0) / (0.8 * ansatz_min * 60))
+        if t <= t_aus:
+            return 9.5 - (t - t_el) / (elektrolyse_min * 60)
+        return 7.0
+    values = {
+        "liquiline": {"ph_value": [[t, ph(t)] for t in ts]},
+        "psu1": {"current": [[t, 0.55] for t in ts if t_el <= t <= t_aus],
+                 "voltage": [[t, 4.0] for t in ts if t_el <= t <= t_aus]},
+        "mfc2": {"counter": [[t, 300.0 + 0.5 * max(0.0, min(t, t_aus) - t_el)] for t in ts]},
+        "pump1": {"dosed_ml": [[T0, 0.0], [T0 + 600, 18.0], [T0 + 1500, 29.4], [t_aus + 300, 0.0], [t_aus + 400, 20.0]]},
+    }
+    lauf = {"experiment_id": "D-Gesamt-1", "experiment_type": "gesamtversuch_1k", "starting_time": T0,
+            "finishing_time": t_fertig, "final_state": "Finished",
+            "parameters": {"vol_carbonsaeure": {"value": 17.92, "unit": "mL"}, "vol_leitsalz": {"value": 0, "unit": "mL"},
+                           "minutes": {"value": elektrolyse_min, "unit": "min"}}}
+    return lauf, values
+
+
+class GesamtversuchBefuellenTests(unittest.TestCase):
+    """16.12.2026: Download fuer gesamtversuch_1k - das Zeitraster zaehlt ab 'Netzteil an', nicht ab Laufstart."""
+
+    def befuellt(self, **kw):
+        lauf, values = gesamt_lauf(**kw)
+        b, protokoll = vb.befuellen(vorlage_bauen().getvalue(), "gesamtversuch_1k", ausgabe_block("gesamtversuch_1k"), lauf, values)
+        return openpyxl.load_workbook(io.BytesIO(b)), protokoll
+
+    def test_zeitraster_ab_elektrolysebeginn(self):
+        wb, protokoll = self.befuellt()
+        ws = wb["Exp_protocol"]
+        self.assertAlmostEqual(ws["C3"].value, 9.5, places=2)                 # 0 min = Netzteil an, nicht Laufstart (pH 3)
+        self.assertAlmostEqual(ws["C9"].value, 9.5 - 60 / 219, places=2)      # 60 min nach Netzteil an
+        self.assertAlmostEqual(ws["C17"].value, 8.5, places=2)                # 219 min
+        self.assertAlmostEqual(ws["B3"].value, 0.0, places=1)                 # Gas ab Netzteil an, ohne die Spuelung
+        self.assertAlmostEqual(ws["B9"].value, 0.5 * 3600, places=1)
+        self.assertEqual(ws["F9"].value, 4.0)
+        self.assertIsNone(ws["D9"].value)                                     # Leitfaehigkeit: gibt es an Messstand II nicht
+        self.assertTrue(any("Beginn 40.0 min nach dem Start" in s and "Dauer 219.0 min" in s for s in protokoll), protokoll)
+
+    def test_ende_ist_das_elektrolyseende_nicht_das_laufende(self):
+        wb, _ = self.befuellt()
+        ws = wb["Exp_protocol"]
+        self.assertAlmostEqual(ws["C18"].value, 8.5, places=2)                # After Electrolysis: nicht pH 7 vom Post-Handling
+        self.assertEqual(ws["F18"].value, 4.0)
+
+    def test_werte_vor_der_elektrolyse(self):
+        wb, protokoll = self.befuellt()
+        self.assertAlmostEqual(wb["Exp_preparation"]["B12"].value, 29.4 - 17.92, places=3)   # NaOH aus dem Ansatz,
+        self.assertAlmostEqual(wb["Exp_preparation"]["B18"].value, 9.5, places=2)            # nicht das Cyclohexan danach
+        self.assertAlmostEqual(wb["Exp_protocol"]["C2"].value, 9.5, places=2)                # "Before"
+        self.assertIsNotNone(wb["Setup_parameter"]["B2"].value)
+        self.assertIn("D-Gesamt-1", str(wb["Exp_protocol"]["H3"].value))
+
+    def test_kuerzere_elektrolyse_laesst_spaete_zeitpunkte_leer(self):
+        wb, protokoll = self.befuellt(elektrolyse_min=100)
+        ws = wb["Exp_protocol"]
+        self.assertIsNotNone(ws["C11"].value)                                 # 100 min
+        self.assertIsNone(ws["C12"].value)                                    # 120 min: Netzteil schon aus, obwohl der Lauf weitergeht
+        self.assertTrue(any("nach dem Laufende" in s for s in protokoll), protokoll)
+
+    def test_lauf_ohne_elektrolyse(self):
+        """Abbruch im Ansatz: Netzteil war nie an -> Raster und Vorher-Werte leer, mit Meldung; kein Absturz."""
+        lauf, values = gesamt_lauf()
+        values["psu1"] = {"current": [], "voltage": []}
+        b, protokoll = vb.befuellen(vorlage_bauen().getvalue(), "gesamtversuch_1k", ausgabe_block("gesamtversuch_1k"), lauf, values)
+        wb = openpyxl.load_workbook(io.BytesIO(b))
+        self.assertIsNone(wb["Exp_protocol"]["C3"].value)
+        self.assertIsNone(wb["Exp_preparation"]["B18"].value)
+        self.assertTrue(any("Keine Elektrolyse im Lauf" in s for s in protokoll), protokoll)
+
+    def test_routinen_ohne_nullpunkt_unveraendert(self):
+        lauf, values = kolbe_lauf()
+        b, _ = vb.befuellen(vorlage_bauen().getvalue(), "kolbe_elektrolyse_gc", ausgabe_block("kolbe_elektrolyse_gc"), lauf, values)
+        ws = openpyxl.load_workbook(io.BytesIO(b))["Exp_protocol"]
+        self.assertAlmostEqual(ws["C3"].value, 9.5, places=2)
+        self.assertAlmostEqual(ws["C18"].value, 8.5, places=2)
+
+
 class FehlerTests(unittest.TestCase):
     def test_ohne_startzeit(self):
         with self.assertRaises(vb.BefuellenFehler):

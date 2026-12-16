@@ -13,6 +13,15 @@ Rechenarten (`art`):
   differenz_zu_t0  Messwert zum Zeitpunkt minus Messwert bei t = 0 (z.B. Gaszaehler)
   letzter          letzter Messwert des Laufs
   erster           erster Messwert des Laufs
+  vor_start        letzter Messwert VOR dem Nullpunkt (nur mit `nullpunkt`, s.u.)
+
+Nullpunkt (16.12.2026, Gesamtroutine): `nullpunkt: {observable: psu1.current, ueber: 0.01}` im Block der Routine.
+Laeuft der ganze Versuch in einer Routine (Ansatz -> Spuelung -> Elektrolyse -> Post-Handling), beginnt der Lauf
+lange vor der Elektrolyse; das Zeitraster des Protokollblatts zaehlt aber ab Elektrolysebeginn. Mit `nullpunkt`
+ist t = 0 der erste Messwert der Observable ueber der Schwelle (Netzteil an) und das Ende der letzte Messwert
+ueber der Schwelle (Netzteil aus): das Zeitraster und differenz_zu_t0 rechnen ab dort, die Zeile `ende`
+bekommt die Werte am Elektrolyseende (nicht am Laufende), und `vor_start` liefert den Stand davor (z.B.
+dosiertes NaOH und pH nach dem Ansatz). War das Netzteil im Lauf nie an, bleibt alles davon leer.
 Quellen fuer einzelne Zellen (`quelle`): startdatum, startzeit, endzeit, lauf (Lauf-ID), vermerk.
 `minus_parameter: [a, b]` zieht die genannten Laufparameter vom Ergebnis ab (z.B. dosiertes NaOH =
 alles dosierte Reagenz minus feste Zugaben).
@@ -89,6 +98,16 @@ def _naechster(reihe: list, t: float, toleranz_s: float):
     return best[1]
 
 
+def _letzter_bis(reihe: list, t: float):
+    """Letzter Wert mit Zeit <= t, sonst None."""
+    wert = None
+    for zeit, w in reihe:
+        if zeit > t:
+            break
+        wert = w
+    return wert
+
+
 def _runden(wert, stellen):
     if wert is None:
         return None
@@ -114,6 +133,22 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
             raise BefuellenFehler(f"Blatt {name!r} fehlt in der Vorlage")
         return wb[name]
 
+    # -- Nullpunkt: Beginn und Ende der Elektrolyse innerhalb des Laufs ------------------------------------
+    nullpunkt = ausgabe.get("nullpunkt")
+    t_start, t_stop = t0, t_ende
+    if nullpunkt:
+        schwelle = float(nullpunkt.get("ueber", 0))
+        an = [zeit for zeit, wert in _reihe(values, nullpunkt["observable"]) if wert > schwelle]
+        if an:
+            t_start, t_stop = an[0], an[-1]
+            protokoll.append(f"Elektrolyse im Lauf: Beginn {(t_start - t0) / 60:.1f} min nach dem Start, Dauer "
+                             f"{(t_stop - t_start) / 60:.1f} min ({nullpunkt['observable']} > {schwelle:g}). "
+                             f"Das Zeitraster zaehlt ab diesem Beginn.")
+        else:
+            t_start = t_stop = None
+            protokoll.append(f"Keine Elektrolyse im Lauf gefunden ({nullpunkt['observable']} war nie > {schwelle:g}) - "
+                             f"Zeitraster und alle Werte 'vor dem Start' bleiben leer.")
+
     def observable_wert(zu: dict, t=None):
         reihe = _reihe(values, zu["observable"])
         if not reihe:
@@ -123,10 +158,18 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
             wert = reihe[-1][1]
         elif art == "erster":
             wert = reihe[0][1]
+        elif art == "vor_start":
+            if not nullpunkt:
+                raise BefuellenFehler("Zuordnungsdatei: art vor_start braucht einen nullpunkt im Block der Routine")
+            if t_start is None:
+                return None, "keine Elektrolyse im Lauf"
+            wert = _letzter_bis(reihe, t_start)
+            if wert is None:
+                return None, f"kein Messwert von {zu['observable']} vor dem Elektrolysebeginn"
         elif art == "wert":
             wert = _naechster(reihe, t, float(zu.get("toleranz_s", 60)))
         elif art == "differenz_zu_t0":
-            start = _naechster(reihe, t0, float(zu.get("toleranz_s", 60)))
+            start = _naechster(reihe, t_start, float(zu.get("toleranz_s", 60)))
             if start is None:
                 start = reihe[0][1]
             jetzt = _naechster(reihe, t, float(zu.get("toleranz_s", 60)))
@@ -144,6 +187,8 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
 
     # -- Zeitraster (Exp_protocol) ----------------------------------------------------------------------
     raster = ausgabe.get("zeitraster")
+    if raster and t_start is None:
+        raster = None                                     # Nullpunkt verlangt, aber keine Elektrolyse im Lauf
     if raster:
         ws = blatt(raster["blatt"])
         zeit_spalte = raster.get("zeit_spalte", "A")
@@ -158,8 +203,8 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
             minuten = ws[f"{zeit_spalte}{zeile}"].value
             if not isinstance(minuten, (int, float)) or isinstance(minuten, bool):
                 continue
-            t = t0 + float(minuten) * faktor
-            if t_ende is not None and t > t_ende + toleranz:
+            t = t_start + float(minuten) * faktor
+            if t_stop is not None and t > t_stop + toleranz:
                 leer += 1
                 continue                                  # Zeitpunkt nach Laufende: bleibt leer
             for spalte, zu in (raster.get("spalten") or {}).items():
@@ -181,7 +226,11 @@ def befuellen(vorlage: bytes, routine: str, ausgabe: dict, lauf: dict, values: d
             if ende_zeile is not None:
                 n = 0
                 for spalte, observable in (ende.get("spalten") or {}).items():
-                    wert, _ = observable_wert({"observable": observable, "art": "letzter", "runden": ende.get("runden")})
+                    if nullpunkt:                         # Werte am Elektrolyseende, nicht am Laufende
+                        wert, _ = observable_wert({"observable": observable, "art": "wert", "runden": ende.get("runden"),
+                                                   "toleranz_s": toleranz}, t_stop)
+                    else:
+                        wert, _ = observable_wert({"observable": observable, "art": "letzter", "runden": ende.get("runden")})
                     if wert is not None:
                         ws[f"{spalte}{ende_zeile}"] = wert
                         n += 1
