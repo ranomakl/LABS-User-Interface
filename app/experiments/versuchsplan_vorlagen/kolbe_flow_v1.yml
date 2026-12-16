@@ -155,6 +155,36 @@ routinen:
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
       # toleranz, vol_gross, vol_klein, wartezeit_ph_messung, startvolumen: nicht in der Vorlage
 
+  # ---------------------------------------------------------------- Messstand II: Gesamtversuch Einkammer
+  # 15.12.2026: der ganze Versuch in einer Routine (Ansatz -> Gas-Spuelung -> Elektrolyse mit GC -> Post-Handling,
+  # Backend docs/gesamtversuch_15-12-2026.md). EIN Plan belegt alles vor, was er hergibt; der Rest bleibt leer und
+  # wird als "von Hand eintragen" gemeldet (Regelparameter der pH-Regelung, Maximalspannung, Gasrate der
+  # Spuelung, Volumina und Entleerzeiten des Post-Handlings).
+  gesamtversuch_1k:
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
+    parameter:
+      versuch:           { suche: [Setup_parameter, Experiment number], text: true, hinweis: Versuchsnummer, auch Praefix der GC-Laeufe }
+      vol_wasser:        { suche: [Exp_preparation, Water (part 1)], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
+                           hinweis: "Water (part 1) = Pool/2" }
+      vol_carbonsaeure:  { summe: [[Exp_preparation, n-butanoic acid], [Exp_preparation, n-Hexanoic acid], [Exp_preparation, n-Octanoic acid]], einheit_routine: mL, runden: 2,
+                           hinweis: "Summe n-C4 + n-C6 + n-C8 (fertige Mischung an Port 6)" }
+      vol_naoh:          { suche: [Exp_preparation, "+ NaOH (10 M)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
+                           hinweis: "10 M NaOH, Handeintrag in der Vorlage (aequimolar zur Carbonsaeure)" }
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
+      rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
+                           hinweis: "gilt fuer Spuelung, Elektrolyse und Post-Handling" }
+      spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
+                           hinweis: N2-Spuelung vor der Elektrolyse }
+      current:           { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
+                           hinweis: Vorlage in mA, Routine in A }
+      minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
+                           hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
+      gc_minutes:        { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
+                           hinweis: "GC-Messzeitpunkte = Zeitraster des Protokollblatts; 0 eintragen = Dauermessung" }
+      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz, vol_gross, vol_klein, wartezeit_ph_messung,
+      # pause_zugabe, spuel_gasrate, max_voltage, vol_cyclohexan, vol_wasser_1, vol_wasser_2, leeren_..., n2_minuten
+
 # ======================================================================================================
 # Stufe 3 (18.11.2026): Messwerte eines fertigen Laufs in eine KOPIE der Datei schreiben (Download auf der
 # Stage-Seite). Je Routine der Teil der Vorlage, der zu ihr gehoert. Observable = "geraet.observable" wie in

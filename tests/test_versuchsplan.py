@@ -234,6 +234,31 @@ class AnsatzTests(unittest.TestCase):
         self.assertEqual(len(e.offen), 5)
 
 
+class GesamtversuchTests(unittest.TestCase):
+    """15.12.2026: gesamtversuch_1k (Messstand II) - ein Plan belegt den ganzen Versuch vor."""
+    PARAMETER = {"versuch": "", "vol_carbonsaeure": "mL", "vol_leitsalz": "mL", "vol_wasser": "mL", "vol_naoh": "mL",
+                 "ziel_ph": "pH", "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s",
+                 "zielvolumen": "mL", "pause_zugabe": "s", "rate": "mL/min", "spuel_gasrate": "mL/min",
+                 "spuel_minuten": "min", "current": "A", "max_voltage": "V", "minutes": "min", "gc_minutes": "",
+                 "vol_cyclohexan": "mL", "vol_wasser_1": "mL", "vol_wasser_2": "mL", "leeren_start": "min",
+                 "leeren_cyclohexan": "min", "leeren_wasser_1": "min", "leeren_wasser_2": "min", "n2_minuten": "min"}
+
+    def test_vorbelegung(self):
+        plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "Experiment_26174.xlsx")
+        e = plan.fuer_routine("gesamtversuch_1k", self.PARAMETER)
+        self.assertEqual(e.werte, {
+            "versuch": "26174", "vol_wasser": "50", "vol_carbonsaeure": "17.92", "vol_naoh": "10", "ziel_ph": "9.5",
+            "zielvolumen": "100", "rate": "100", "spuel_minuten": "10", "current": "0.55", "minutes": "219.3",
+            "gc_minutes": "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219"})
+        self.assertEqual(set(e.offen), set(self.PARAMETER) - set(e.werte))
+        self.assertEqual(e.hinweise, [], "alle Parameter der Zuordnung gibt es an der Routine, Einheiten stimmen")
+
+    def test_zweikammer_plan_warnt(self):
+        plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Setup_parameter!B9": "Two-Chamber"}), "x.xlsx")
+        e = plan.fuer_routine("gesamtversuch_1k", self.PARAMETER)
+        self.assertTrue(any("Two-Chamber" in h for h in e.hinweise), e.hinweise)
+
+
 class EchteVorlageTests(unittest.TestCase):
     """Nur wenn eine echte Vorlage unter tests/data liegt (nicht im Repo)."""
 
