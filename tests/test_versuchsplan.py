@@ -239,9 +239,8 @@ class GesamtversuchTests(unittest.TestCase):
     PARAMETER = {"versuch": "", "vol_carbonsaeure": "mL", "vol_leitsalz": "mL", "vol_wasser": "mL", "vol_naoh": "mL",
                  "ziel_ph": "pH", "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s",
                  "zielvolumen": "mL", "pause_zugabe": "s", "rate": "mL/min", "spuel_gasrate": "mL/min",
-                 "spuel_minuten": "min", "current": "A", "max_voltage": "V", "minutes": "min", "gc_messungen": "",
-                 "vol_cyclohexan": "mL", "vol_wasser_1": "mL", "vol_wasser_2": "mL", "leeren_start": "min",
-                 "leeren_cyclohexan": "min", "leeren_wasser_1": "min", "leeren_wasser_2": "min", "n2_minuten": "min"}
+                 "spuel_minuten": "min", "current": "A", "max_voltage": "V", "minutes": "min", "gc_messungen": ""
+                 }
 
     def test_vorbelegung(self):
         plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "Experiment_26174.xlsx")

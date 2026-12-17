@@ -159,7 +159,7 @@ routinen:
   # 15.12.2026: der ganze Versuch in einer Routine (Ansatz -> Gas-Spuelung -> Elektrolyse mit GC -> Post-Handling,
   # Backend docs/gesamtversuch_15-12-2026.md). EIN Plan belegt alles vor, was er hergibt; der Rest bleibt leer und
   # wird als "von Hand eintragen" gemeldet (Regelparameter der pH-Regelung, Maximalspannung, Gasrate der
-  # Spuelung, Volumina und Entleerzeiten des Post-Handlings).
+  # Spuelung).
   gesamtversuch_1k:
     nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
     parameter:
@@ -173,7 +173,7 @@ routinen:
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
       rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
-                           hinweis: "gilt fuer Spuelung, Elektrolyse und Post-Handling" }
+                           hinweis: "gilt fuer Spuelung und Elektrolyse (Post-Handling laeuft seit 17.12.2026 mit Hoechstdrehzahl)" }
       spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
                            hinweis: N2-Spuelung vor der Elektrolyse }
       current:           { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
@@ -183,7 +183,8 @@ routinen:
       gc_messungen:      { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
                            hinweis: "GC-Messzeitpunkte = Zeitraster des Protokollblatts; 0 eintragen = Dauermessung" }
       # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz, vol_gross, vol_klein, wartezeit_ph_messung,
-      # pause_zugabe, spuel_gasrate, max_voltage, vol_cyclohexan, vol_wasser_1, vol_wasser_2, leeren_..., n2_minuten
+      # pause_zugabe, spuel_gasrate, max_voltage. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
+      # (alles aus zielvolumen berechnet).
 
   # 17.12.2026: dieselbe Kette ohne microGC - ohne versuch und gc_messungen
   gesamtversuch_1k_ohne_gc:
@@ -198,7 +199,7 @@ routinen:
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
       rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
-                           hinweis: "gilt fuer Spuelung, Elektrolyse und Post-Handling" }
+                           hinweis: "gilt fuer Spuelung und Elektrolyse (Post-Handling laeuft seit 17.12.2026 mit Hoechstdrehzahl)" }
       spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
                            hinweis: N2-Spuelung vor der Elektrolyse }
       current:           { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
@@ -206,7 +207,8 @@ routinen:
       minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
       # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz, vol_gross, vol_klein, wartezeit_ph_messung,
-      # pause_zugabe, spuel_gasrate, max_voltage, vol_cyclohexan, vol_wasser_1, vol_wasser_2, leeren_..., n2_minuten
+      # pause_zugabe, spuel_gasrate, max_voltage. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
+      # (alles aus zielvolumen berechnet).
 
 # ======================================================================================================
 # Stufe 3 (18.11.2026): Messwerte eines fertigen Laufs in eine KOPIE der Datei schreiben (Download auf der
