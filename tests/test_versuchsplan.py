@@ -258,6 +258,17 @@ class GesamtversuchTests(unittest.TestCase):
         e = plan.fuer_routine("gesamtversuch_1k", self.PARAMETER)
         self.assertTrue(any("Two-Chamber" in h for h in e.hinweise), e.hinweise)
 
+    def test_ohne_gc(self):
+        # 17.12.2026: gesamtversuch_1k_ohne_gc - dieselbe Vorbelegung ohne versuch und gc_messungen
+        parameter = {k: v for k, v in self.PARAMETER.items() if k not in ("versuch", "gc_messungen")}
+        plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "Experiment_26174.xlsx")
+        e = plan.fuer_routine("gesamtversuch_1k_ohne_gc", parameter)
+        self.assertEqual(e.werte, {
+            "vol_wasser": "50", "vol_carbonsaeure": "17.92", "vol_naoh": "10", "ziel_ph": "9.5",
+            "zielvolumen": "100", "rate": "100", "spuel_minuten": "10", "current": "0.55", "minutes": "219.3"})
+        self.assertEqual(e.hinweise, [])
+        self.assertEqual(plan.vorlage["ausgabe"]["gesamtversuch_1k_ohne_gc"], plan.vorlage["ausgabe"]["gesamtversuch_1k"])
+
 
 class EchteVorlageTests(unittest.TestCase):
     """Nur wenn eine echte Vorlage unter tests/data liegt (nicht im Repo)."""

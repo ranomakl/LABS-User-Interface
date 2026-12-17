@@ -180,8 +180,31 @@ routinen:
                            hinweis: Vorlage in mA, Routine in A }
       minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
-      gc_messungen:        { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
+      gc_messungen:      { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
                            hinweis: "GC-Messzeitpunkte = Zeitraster des Protokollblatts; 0 eintragen = Dauermessung" }
+      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz, vol_gross, vol_klein, wartezeit_ph_messung,
+      # pause_zugabe, spuel_gasrate, max_voltage, vol_cyclohexan, vol_wasser_1, vol_wasser_2, leeren_..., n2_minuten
+
+  # 17.12.2026: dieselbe Kette ohne microGC - ohne versuch und gc_messungen
+  gesamtversuch_1k_ohne_gc:
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
+    parameter:
+      vol_wasser:        { suche: [Exp_preparation, Water (part 1)], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
+                           hinweis: "Water (part 1) = Pool/2" }
+      vol_carbonsaeure:  { summe: [[Exp_preparation, n-butanoic acid], [Exp_preparation, n-Hexanoic acid], [Exp_preparation, n-Octanoic acid]], einheit_routine: mL, runden: 2,
+                           hinweis: "Summe n-C4 + n-C6 + n-C8 (fertige Mischung an Port 6)" }
+      vol_naoh:          { suche: [Exp_preparation, "+ NaOH (10 M)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
+                           hinweis: "10 M NaOH, Handeintrag in der Vorlage (aequimolar zur Carbonsaeure)" }
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
+      rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
+                           hinweis: "gilt fuer Spuelung, Elektrolyse und Post-Handling" }
+      spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
+                           hinweis: N2-Spuelung vor der Elektrolyse }
+      current:           { suche: [Setup_parameter, voltage/current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
+                           hinweis: Vorlage in mA, Routine in A }
+      minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
+                           hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
       # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz, vol_gross, vol_klein, wartezeit_ph_messung,
       # pause_zugabe, spuel_gasrate, max_voltage, vol_cyclohexan, vol_wasser_1, vol_wasser_2, leeren_..., n2_minuten
 
@@ -268,7 +291,7 @@ ausgabe:
   # nullpunkt (Netzteil an) ist t = 0 des Protokollblatts. Observablen von Messstand II: Gaszaehler mfc2, pH
   # liquiline.ph_value, Spannung psu1.voltage; Leitfaehigkeit und Temperatur misst die Liquiline dort nicht.
   # dosed_ml beginnt bei jeder Zugabe neu (das Post-Handling dosiert spaeter Cyclohexan) -> Stand VOR der Elektrolyse.
-  gesamtversuch_1k:
+  gesamtversuch_1k: &ausgabe_gesamtversuch
     nullpunkt: { observable: psu1.current, ueber: 0.01 }
     zeitraster:
       blatt: Exp_protocol
@@ -291,3 +314,6 @@ ausgabe:
       end_ph: { suche: [Exp_preparation, final pH], observable: liquiline.ph_value, art: vor_start, runden: 2,
                 hinweis: "pH nach Ansatz und Spuelung, direkt vor der Elektrolyse" }
       Exp_protocol!H3: { quelle: vermerk }                                     # feste Zelle rechts neben dem Raster
+
+  # 17.12.2026: Gesamtversuch ohne microGC - derselbe Download (im Raster steht ohnehin kein GC-Wert)
+  gesamtversuch_1k_ohne_gc: *ausgabe_gesamtversuch
