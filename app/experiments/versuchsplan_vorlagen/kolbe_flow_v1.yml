@@ -147,7 +147,8 @@ routinen:
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
       # vol_leitsalz: Na2SO4 in g (Exp_preparation!B17) - Umrechnung offen
-      # toleranz, vol_gross, vol_klein, wartezeit_ph_messung, pause_zugabe: Regelparameter, nicht in der Vorlage
+      # toleranz, pause_zugabe: nicht in der Vorlage. Dosen und Wartezeit der pH-Regelung sind seit 17.12.2026 fest
+      # (Backend: 5 % / 1 % von vol_naoh / 1,04, Wartezeit 15 s).
 
   ph_regelung:
     parameter:
@@ -182,7 +183,7 @@ routinen:
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
       gc_messungen:      { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
                            hinweis: "GC-Messzeitpunkte = Zeitraster des Protokollblatts; 0 eintragen = Dauermessung" }
-      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz, vol_gross, vol_klein, wartezeit_ph_messung,
+      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz,
       # pause_zugabe, spuel_gasrate, max_voltage. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
       # (alles aus zielvolumen berechnet).
 
@@ -206,7 +207,7 @@ routinen:
                            hinweis: Vorlage in mA, Routine in A }
       minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
-      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz, vol_gross, vol_klein, wartezeit_ph_messung,
+      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz,
       # pause_zugabe, spuel_gasrate, max_voltage. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
       # (alles aus zielvolumen berechnet).
 

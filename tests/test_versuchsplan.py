@@ -72,8 +72,7 @@ def vorlage_bauen(zeile_einfuegen=None, **aenderungen) -> io.BytesIO:
 ROUTINEN = {
     "kolbe_elektrolyse_gc": {"versuch": "", "gc_messungen": "", "current": "A", "max_voltage": "V", "minutes": "min", "rate": "mL/min"},
     "ansatz": {"vol_leitsalz": "mL", "vol_wasser": "mL", "vol_carbonsaeure": "mL", "vol_naoh": "mL", "ziel_ph": "pH",
-               "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s", "zielvolumen": "mL",
-               "pause_zugabe": "s"},
+               "toleranz": "pH", "zielvolumen": "mL", "pause_zugabe": "s"},
     "ph_regelung": {"ziel_ph": "pH", "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s",
                     "startvolumen": "mL", "zielvolumen": "mL"},
     "kolbe_n2_spuelung": {"rate": "mL/min", "minutes": "min"},
@@ -215,8 +214,7 @@ class AnsatzTests(unittest.TestCase):
     def test_ansatz(self):
         e = self.plan.fuer_routine("ansatz", ROUTINEN["ansatz"])
         self.assertEqual(e.werte, {"vol_wasser": "50", "vol_carbonsaeure": "17.92", "ziel_ph": "9.5", "zielvolumen": "100"})
-        self.assertEqual(e.offen, ["vol_leitsalz", "vol_naoh", "toleranz", "vol_gross", "vol_klein",
-                                   "wartezeit_ph_messung", "pause_zugabe"])
+        self.assertEqual(e.offen, ["vol_leitsalz", "vol_naoh", "toleranz", "pause_zugabe"])
         zeile = {z.parameter: z for z in e.zeilen}
         self.assertEqual(zeile["vol_carbonsaeure"].roh, "3.4414 + 12.4946 + 1.9808")
         self.assertIn("Zelle leer", zeile["vol_naoh"].hinweis)
@@ -237,7 +235,7 @@ class AnsatzTests(unittest.TestCase):
 class GesamtversuchTests(unittest.TestCase):
     """15.12.2026: gesamtversuch_1k (Messstand II) - ein Plan belegt den ganzen Versuch vor."""
     PARAMETER = {"versuch": "", "vol_carbonsaeure": "mL", "vol_leitsalz": "mL", "vol_wasser": "mL", "vol_naoh": "mL",
-                 "ziel_ph": "pH", "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s",
+                 "ziel_ph": "pH", "toleranz": "pH",
                  "zielvolumen": "mL", "pause_zugabe": "s", "rate": "mL/min", "spuel_gasrate": "mL/min",
                  "spuel_minuten": "min", "current": "A", "max_voltage": "V", "minutes": "min", "gc_messungen": ""
                  }
