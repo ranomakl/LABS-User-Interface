@@ -1,0 +1,83 @@
+# Zuordnung: Excel-Versuchsplan fuer Messstand II, gekuerzte Vorlage (17.12.2026).
+#
+# Vorlage: Experiment_<Nr>_Kolbe_MSII_...xlsx mit den Blaettern Setup_parameter, Exp_postprocessing, Analytics.
+# Gegenueber der Vorlage in kolbe_flow_v1.yml:
+#   - die Blaetter Exp_preparation und Exp_protocol FEHLEN (keine Volumina des Ansatzes, kein Zeitraster),
+#   - der Strom steht unter "current" (dort "voltage/current"),
+#   - die Dauer unter "Duration (regarding z = 1 & galvanostatic)" (wird ueber den Anfang "Duration" gefunden).
+# Untersucht an Experiment_261312_Kolbe_MSII_Test_I_GES.xlsx. Aufbau und Schluessel wie in kolbe_flow_v1.yml
+# beschrieben (suche: [Blatt, Eintrag in Spalte A] -> Wert aus Spalte B).
+#
+# Was diese Vorlage NICHT hergibt und deshalb von Hand einzutragen ist: die Volumina des Ansatzes
+# (vol_carbonsaeure, vol_leitsalz, vol_wasser, vol_naoh - im Plan stehen nur Konzentrationen), toleranz,
+# pause_zugabe, spuel_gasrate, max_voltage und gc_messungen.
+
+vorlage:
+  name: Kolbe Messstand II, gekuerzte Vorlage (Stand 12/2026)
+  erkennung:
+    Setup_parameter:
+      - Experiment number
+      - one- or two-chamber
+      - flow rate
+      - Carboxylic acid concentration
+      - pH value
+      - Pool volume
+      - Measurement mode
+      - current
+      - Duration
+    Analytics:
+      - microGC method
+      - N2 purging before electrolysis
+  pruefungen:
+    - suche: [Setup_parameter, Measurement mode]
+      erwartet: galvanostatic
+      meldung: die Kolbe-Routinen fahren Konstantstrom (galvanostatisch)
+
+routinen:
+
+  gesamtversuch_1k: &gesamt
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
+    parameter:
+      versuch:           { suche: [Setup_parameter, Experiment number], text: true, hinweis: Versuchsnummer, auch Praefix der GC-Laeufe }
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL,
+                           hinweis: "daraus rechnet LABS auch das Post-Handling" }
+      rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
+                           hinweis: "gilt fuer Spuelung und Elektrolyse" }
+      spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
+                           hinweis: N2-Spuelung vor der Elektrolyse }
+      current:           { suche: [Setup_parameter, current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
+                           hinweis: Vorlage in mA, Routine in A }
+      minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
+                           hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
+
+  # ohne microGC: dieselbe Zuordnung; `versuch` gibt es an der Routine nicht und wird dann uebergangen
+  gesamtversuch_1k_ohne_gc:
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
+    parameter:
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL,
+                           hinweis: "daraus rechnet LABS auch das Post-Handling" }
+      rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
+                           hinweis: "gilt fuer Spuelung und Elektrolyse" }
+      spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
+                           hinweis: N2-Spuelung vor der Elektrolyse }
+      current:           { suche: [Setup_parameter, current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
+                           hinweis: Vorlage in mA, Routine in A }
+      minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
+                           hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
+
+  ansatz: &ansatz
+    parameter:
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
+  ansatz_neu: *ansatz
+  ph_regelung: *ansatz
+
+# Ergebnis-Download: diese Vorlage hat kein Protokollblatt (kein Zeitraster, keine Zeilen Before / After Electrolysis)
+# und kein Blatt Exp_preparation. Eingetragen wird deshalb nur das Datum des Laufs.
+ausgabe:
+  gesamtversuch_1k: &ausgabe_datum
+    zellen:
+      datum: { suche: [Setup_parameter, Experiment date], quelle: startdatum }
+  gesamtversuch_1k_ohne_gc: *ausgabe_datum
