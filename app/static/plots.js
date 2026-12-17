@@ -17,31 +17,40 @@ export class Plot_manager {
     // statt einer zweiten EventSource, damit das Backend nur einmal pro Sekunde gefragt wird.
     document.dispatchEvent(new CustomEvent("monitoring-update", { detail: data }));
 
-    // If first message switch true, set current experiment
+    // 17.12.2026 Gesamtversuch: das Backend schickt plot_key ("<Versuch>/<Teilschritt-Nr.>"), wenn die Kette
+    // je Teilschritt eigene Kurven zeigen soll. Wechselt der Schluessel (neuer Versuch ODER neuer Teilschritt),
+    // werden die Kurven abgebaut und fuer den neuen Teilschritt neu aufgebaut. Ohne plot_key wie bisher.
+    const key = data.plot_key || data.current_experiment;
+
     if (this.source_first_message) {
-      this.current_experiment = data.current_experiment;
-      this.set_current_experiment(data.current_experiment);
+      this.current_experiment = key;
       this.source_first_message = false;
     }
+    this.set_current_experiment(data.current_experiment, data.teilschritt);
 
-    // If the experiment remains, update or create plots, otherwise destroy plots
-    if (this.current_experiment === data.current_experiment) {
-      this.create_or_update_plots(data);
-    } else {
-      if (this.charts.length > 0) {
-        for (const device of this.charts) {
-          for (const plot of device.plots) {
-            plot.plot.on_delete();
-          }
+    if (this.current_experiment !== key) {
+      for (const device of this.charts) {
+        for (const plot of device.plots) {
+          plot.plot.on_delete();
         }
-        // empty charts object list
-        this.charts = [];
-        // set new current experiment and create new plots from data.update
-        this.current_experiment = data.current_experiment;
-        this.set_current_experiment(this.current_experiment);
-        this.create_or_update_plots(data);
       }
+      this.charts = [];
+      this.current_experiment = key;
     }
+    this.create_or_update_plots(data);
+  }
+
+  // "Teilschritt 4 von 5: gv_elektrolyse_gc" (+ Unterschritt, z.B. im Post-Handling); "" ohne Kette.
+  static teilschritt_text(teilschritt) {
+    if (!teilschritt) {
+      return "";
+    }
+    let text = `step ${teilschritt.nummer} of ${teilschritt.anzahl}: ${teilschritt.name}`;
+    const unter = teilschritt.unterschritt;
+    if (unter) {
+      text += ` (${unter.nummer}/${unter.anzahl}: ${unter.name})`;
+    }
+    return text;
   }
 
   // 26.10.2026 Drei Zellen parallel: Geraete psu1/psu2/psu3, mfc1/mfc2/mfc3 und die GC-Observablen
@@ -176,10 +185,13 @@ export class Plot_manager {
 
   get_plot(plot_id) {}
 
-  set_current_experiment(current_experiment) {
-    // console.log("set_current_experiment")
+  set_current_experiment(current_experiment, teilschritt) {
     const h2_experiment = document.getElementById("subtitle");
-    h2_experiment.innerText = `Current experiment: ${current_experiment}`;
+    const schritt = Plot_manager.teilschritt_text(teilschritt);
+    const text = `Current experiment: ${current_experiment}` + (schritt ? ` - ${schritt}` : "");
+    if (h2_experiment.innerText !== text) {
+      h2_experiment.innerText = text;
+    }
   }
 
   // Zeitfenster-Umschalter fuer alle Kurven: "ganzer Lauf" (Standard) oder nur die letzten

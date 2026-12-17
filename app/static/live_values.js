@@ -39,13 +39,17 @@ export class LiveValues {
     this.received_at = null;        // Date.now() beim Empfang dieser Antwort (ms)
     this.backend_started = null;    // experiment_started (Sekunden, Backend-Uhr)
     this.backend_planned_end = null; // experiment_planned_end (Sekunden, Backend-Uhr) oder null
+    this.teilschritt = null;         // laufender Teilschritt einer Kette (get_updates: teilschritt) oder null
+    this.run_started = null;         // Start des ganzen Versuchs (fuer "whole run")
   }
 
   handle_update(data) {
     // Experimentwechsel: alte Zeilen gehoeren zum alten Experiment -> Tabelle leeren
     // (gleiches Verhalten wie Plot_manager mit seinen Charts).
-    if (data.current_experiment !== this.current_experiment) {
-      this.current_experiment = data.current_experiment;
+    // 17.12.2026: plot_key wechselt auch beim Teilschritt einer Kette (Gesamtversuch) -> Tabelle neu aufbauen.
+    const key = data.plot_key || data.current_experiment;
+    if (key !== this.current_experiment) {
+      this.current_experiment = key;
       this.reset();
     }
     if (typeof data.timestamp === "number") {
@@ -53,6 +57,15 @@ export class LiveValues {
       this.received_at = Date.now();
       this.backend_started = typeof data.experiment_started === "number" ? data.experiment_started : null;
       this.backend_planned_end = typeof data.experiment_planned_end === "number" ? data.experiment_planned_end : null;
+      // Laeuft ein Teilschritt einer Kette, zaehlt die Zeit ab SEINEM Start; das geplante Ende gibt es nur, wenn
+      // der Teilschritt eine feste Dauer hat (z.B. Elektrolyse), sonst keines. Die Gesamtzeit steht dahinter.
+      const teil = data.teilschritt || null;
+      this.teilschritt = teil;
+      this.run_started = this.backend_started;
+      if (teil) {
+        this.backend_started = typeof teil.started === "number" ? teil.started : this.backend_started;
+        this.backend_planned_end = typeof teil.planned_end === "number" ? teil.planned_end : null;
+      }
     }
     for (const [device, device_values] of Object.entries(data.updates || {})) {
       for (const [observable, points] of Object.entries(device_values)) {
@@ -294,6 +307,14 @@ export class LiveValues {
       return;
     }
     let text = `running for ${this.format_duration(elapsed)}`;
+    if (this.teilschritt) {
+      const teil = this.teilschritt;
+      let schritt = `step ${teil.nummer} of ${teil.anzahl}: ${teil.name}`;
+      if (teil.unterschritt) {
+        schritt += ` (${teil.unterschritt.nummer}/${teil.unterschritt.anzahl}: ${teil.unterschritt.name})`;
+      }
+      text = `${schritt} · ${text}`;
+    }
     if (backend_now !== null && this.backend_planned_end !== null) {
       const remaining = this.backend_planned_end - backend_now;
       const end_clock = new Date(Date.now() + remaining * 1000);
@@ -301,6 +322,9 @@ export class LiveValues {
       text += remaining >= 0
         ? ` · ends ~${hhmm} (in ${this.format_duration(remaining)})`
         : ` · planned end ${hhmm} (overdue ${this.format_duration(-remaining)})`;
+    }
+    if (this.teilschritt && backend_now !== null && typeof this.run_started === "number") {
+      text += ` · whole run ${this.format_duration(backend_now - this.run_started)}`;
     }
     this.elapsed_span.innerText = text;
   }

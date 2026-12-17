@@ -110,7 +110,15 @@
                 } else if (s.waiting_for_start) {
                     set_status(`Status: Paused - not started, ${s.total_experiments_queued} step(s) queued - press Start Experiments`, "success", true);
                 } else if (raw === "busy") {
-                    set_status(`Status: Running - step ${s.current_run_number} of ${s.total_experiments_queued}: ${s.running_experiment_name}`, "primary", false);
+                    // 17.12.2026: laeuft eine Kette (Gesamtversuch), steht der Teilschritt dahinter
+                    let part = "";
+                    if (s.teilschritt) {
+                        part = ` - part ${s.teilschritt.nummer} of ${s.teilschritt.anzahl}: ${s.teilschritt.name}`;
+                        if (s.teilschritt.unterschritt) {
+                            part += ` (${s.teilschritt.unterschritt.nummer}/${s.teilschritt.unterschritt.anzahl}: ${s.teilschritt.unterschritt.name})`;
+                        }
+                    }
+                    set_status(`Status: Running - step ${s.current_run_number} of ${s.total_experiments_queued}: ${s.running_experiment_name}${part}`, "primary", false);
                 } else if (raw === "stopped" || raw === "failed") {
                     set_status(`Status: ${s.status} - restart the backend before continuing`, "danger", false);
                 } else {

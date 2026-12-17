@@ -104,6 +104,7 @@ def get_station_status(station) -> dict:
             "finished_runs": 0,
             "next_experiment_name": "",
             "waiting_for_start": False,
+            "teilschritt": None,
         }
 
     raw_status = json_data["status"]
@@ -165,6 +166,8 @@ def get_station_status(station) -> dict:
         finished_runs=finished,
         next_experiment_name=next_name,
         waiting_for_start=waiting,
+        # 17.12.2026: laufender Teilschritt einer Kette (Gesamtversuch) fuer die Statuszeile; None sonst
+        teilschritt=json_data.get("teilschritt"),
     )
     return station_dict
 
