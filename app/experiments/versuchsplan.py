@@ -22,8 +22,10 @@ Nur openpyxl und PyYAML, kein Flask: in tests/test_versuchsplan.py ohne App test
 """
 from __future__ import annotations
 
+import ast
 import datetime as _dt
 import io
+import operator
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -75,6 +77,29 @@ def zeile_finden(ws, eintrag, spalte: str = "A", index: dict = None) -> int:
         raise EintragFehlt(f"Eintrag {str(eintrag)!r} steht nicht in Spalte {spalte} des Blatts '{ws.title}'")
     raise EintragFehlt(f"Eintrag {str(eintrag)!r} steht mehrfach in Spalte {spalte} des Blatts '{ws.title}' (Zeilen "
                        f"{', '.join(str(z) for z, _ in sorted(treffer))}) - genauer angeben oder feste Zelle verwenden")
+
+
+_RECHENZEICHEN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def formel_rechnen(formel: str, werte: dict) -> float:
+    """Formel einer Zuordnung ausrechnen (17.12.2026): nur Zahlen, die Namen aus `werte`, + - * / und Klammern -
+    kein eval."""
+    def wert(knoten):
+        if isinstance(knoten, ast.Constant) and isinstance(knoten.value, (int, float)) and not isinstance(knoten.value, bool):
+            return float(knoten.value)
+        if isinstance(knoten, ast.Name) and knoten.id in werte:
+            return float(werte[knoten.id])
+        if isinstance(knoten, ast.BinOp) and type(knoten.op) in _RECHENZEICHEN:
+            return _RECHENZEICHEN[type(knoten.op)](wert(knoten.left), wert(knoten.right))
+        if isinstance(knoten, ast.UnaryOp) and isinstance(knoten.op, (ast.USub, ast.UAdd)):
+            return -wert(knoten.operand) if isinstance(knoten.op, ast.USub) else wert(knoten.operand)
+        raise VorlageFehler(f"Zuordnungsdatei: Formel {formel!r} - erlaubt sind nur Zahlen, die Namen "
+                            f"{', '.join(werte) or '-'}, + - * / und Klammern")
+    try:
+        return wert(ast.parse(str(formel).strip(), mode="eval").body)
+    except (SyntaxError, ZeroDivisionError) as exc:
+        raise VorlageFehler(f"Zuordnungsdatei: Formel {formel!r} laesst sich nicht ausrechnen: {exc}") from exc
 
 
 @dataclass
@@ -328,10 +353,87 @@ class Versuchsplan:
         """Zellangabe fuer Meldungen, bei einer Suche mit dem gesuchten Eintrag dahinter."""
         return f"{ref} ({zu['suche'][1]})" if "suche" in zu else ref
 
+    def _zahlen_lesen(self, quellen: dict):
+        """{Name: Suche/Zelle} -> ({Name: Zellangabe}, {Name: Zahl}); Zahlen = None, wenn eine Zelle leer ist."""
+        refs = {name: self.aufloesen(ref) for name, ref in quellen.items()}
+        zahlen = {}
+        for name, ref in refs.items():
+            roh = self._roh(ref)
+            if roh in (None, ""):
+                return refs, None
+            try:
+                zahlen[name] = float(str(roh).replace(",", ".")) if isinstance(roh, str) else float(roh)
+            except (TypeError, ValueError):
+                raise VorlageFehler(f"Zelle {ref} = {roh!r} ist keine Zahl, wird aber zum Rechnen gebraucht")
+        return refs, zahlen
+
+    def _saeure_lesen(self, name: str, runden):
+        """Volumen einer einzelnen Carbonsaeure in mL (Vorgabe Labor 17.12.2026, wie in der Planungstabelle):
+            Anteil x c_gesamt [mol/L] x V [mL] / 1000 x Molmasse [g/mol] / Dichte [g/mL]
+        Anteil = Ratio dieser Saeure / Summe aller Ratio-Werte. Die Saeuren stehen im Plan mit ; getrennt, die Ratio
+        darunter in derselben Reihenfolge. Steht die Saeure nicht im Plan: 0 (entfaellt). Eine Saeure im Plan, die
+        die Zuordnungsdatei nicht kennt, ist ein Fehler - es wird nie eine Saeure stillschweigend weggelassen."""
+        block = self.vorlage.get("carbonsaeuren") or {}
+        stoffe = {str(k).strip().lower(): (str(k), v) for k, v in (block.get("stoffe") or {}).items()}
+        for schluessel in ("namen", "ratio", "konzentration", "volumen"):
+            if schluessel not in block:
+                raise VorlageFehler(f"Zuordnungsdatei: carbonsaeuren: {schluessel} fehlt")
+        if name.strip().lower() not in stoffe:
+            raise VorlageFehler(f"Zuordnungsdatei: Saeure {name!r} steht nicht unter carbonsaeuren: stoffe")
+        ref_namen, ref_ratio = self.aufloesen(block["namen"]), self.aufloesen(block["ratio"])
+        namen = [n.strip() for n in _als_text(self._roh(ref_namen)).split(";") if n.strip()]
+        ratio_roh = self._roh(ref_ratio)
+        ratio_text = _als_text(ratio_roh)
+        refs, zahlen = self._zahlen_lesen({"c": block["konzentration"], "V": block["volumen"]})
+        zellen = ", ".join([ref_namen, ref_ratio, *refs.values()])
+        if not namen or ratio_text == "" or zahlen is None:
+            return zellen, "", ""
+        unbekannt = [n for n in namen if n.lower() not in stoffe]
+        if unbekannt:
+            raise VorlageFehler(
+                f"Zelle {ref_namen}: Saeure {', '.join(repr(n) for n in unbekannt)} ist nicht bekannt. Bekannt sind "
+                f"{', '.join(k for k, _ in stoffe.values())} (mit ; getrennt). Neue Saeure: in {self.vorlagendatei} "
+                f"unter carbonsaeuren: stoffe mit Dichte und Molmasse eintragen.")
+        if len(set(n.lower() for n in namen)) != len(namen):
+            raise VorlageFehler(f"Zelle {ref_namen}: eine Saeure steht doppelt ({'; '.join(namen)})")
+        try:
+            ratio = [float(teil.strip().replace(",", ".")) for teil in re.split(r"[;:]", ratio_text) if teil.strip()]
+        except ValueError:
+            raise VorlageFehler(f"Zelle {ref_ratio} = {ratio_text!r}: die Ratio muss aus Zahlen bestehen, mit ; getrennt")
+        if len(ratio) != len(namen):
+            raise VorlageFehler(f"Zelle {ref_ratio}: {len(ratio)} Ratio-Werte ({ratio_text}), aber {len(namen)} "
+                                f"Saeuren in {ref_namen} ({'; '.join(namen)}) - je Saeure genau ein Wert")
+        if any(r < 0 for r in ratio) or sum(ratio) <= 0:
+            raise VorlageFehler(f"Zelle {ref_ratio} = {ratio_text!r}: Ratio-Werte muessen >= 0 sein, die Summe > 0")
+        anteile = {n.lower(): r / sum(ratio) for n, r in zip(namen, ratio)}
+        anteil = anteile.get(name.strip().lower(), 0.0)
+        anzeige, daten = stoffe[name.strip().lower()]
+        try:
+            dichte, molmasse = float(daten["dichte"]), float(daten["molmasse"])
+        except (KeyError, TypeError, ValueError):
+            raise VorlageFehler(f"Zuordnungsdatei: carbonsaeuren: stoffe: {anzeige} braucht dichte und molmasse (Zahlen)")
+        if dichte <= 0 or molmasse <= 0:
+            raise VorlageFehler(f"Zuordnungsdatei: carbonsaeuren: stoffe: {anzeige}: dichte und molmasse muessen > 0 sein")
+        volumen = anteil * zahlen["c"] * zahlen["V"] / 1000.0 * molmasse / dichte
+        if anteil == 0:
+            return zellen, f"{anzeige} steht nicht im Plan", "0"
+        roh = (f"Anteil {_als_text(anteil, 4)} x {_als_text(zahlen['c'], 6)} mol/L x {_als_text(zahlen['V'], 6)} mL "
+               f"x {_als_text(molmasse)} g/mol / {_als_text(dichte)} g/mL")
+        return zellen, roh, _als_text(volumen, 3 if runden is None else runden)
+
     def _parameter_lesen(self, zu: dict):
         """-> (Zellangabe fuer die Anzeige, Rohwert als Text, fertiger Wert als Text oder '')."""
         faktor = zu.get("faktor")
         runden, ganzzahl = zu.get("runden"), bool(zu.get("ganzzahl"))
+        if "formel" in zu:                             # formel: "c * v / 20" mit werte: {c: [Blatt, Eintrag], ...}
+            refs, zahlen = self._zahlen_lesen(zu.get("werte") or {})
+            if zahlen is None:
+                return ", ".join(refs.values()), "", ""
+            ergebnis = formel_rechnen(zu["formel"], zahlen)
+            return (", ".join(refs.values()), "; ".join(f"{n} = {_als_text(z, 6)}" for n, z in zahlen.items()),
+                    _als_text(ergebnis, runden, ganzzahl))
+        if "saeure" in zu:                             # Volumen EINER Carbonsaeure, Abschnitt carbonsaeuren: der Datei
+            return self._saeure_lesen(str(zu["saeure"]), runden)
         if "summe" in zu:                              # Liste aus Zellangaben und/oder Suchen [Blatt, Eintrag]
             refs = [self.aufloesen(ref, zu.get("spalte", "B"), zu.get("suchspalte", "A")) for ref in zu["summe"]]
             teile = [self._roh(ref) for ref in refs]

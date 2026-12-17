@@ -6,11 +6,39 @@
 #   - der Strom steht unter "current" (dort "voltage/current"),
 #   - die Dauer unter "Duration (regarding z = 1 & galvanostatic)" (wird ueber den Anfang "Duration" gefunden).
 # Untersucht an Experiment_261312_Kolbe_MSII_Test_I_GES.xlsx. Aufbau und Schluessel wie in kolbe_flow_v1.yml
-# beschrieben (suche: [Blatt, Eintrag in Spalte A] -> Wert aus Spalte B).
+# beschrieben (suche: [Blatt, Eintrag in Spalte A] -> Wert aus Spalte B). Jeder Wert wird ueber seine Bezeichnung
+# gefunden - Zeilen verschieben oder einfuegen aendert nichts, Bezeichnungen umbenennen schon.
 #
-# Was diese Vorlage NICHT hergibt und deshalb von Hand einzutragen ist: die Volumina des Ansatzes
-# (vol_carbonsaeure, vol_leitsalz, vol_wasser, vol_naoh - im Plan stehen nur Konzentrationen), toleranz,
-# pause_zugabe, spuel_gasrate, max_voltage und gc_messungen.
+# 17.12.2026 (Feedback Labor): die Volumina des Ansatzes werden hier aus den Konzentrationen des Plans GERECHNET
+# und ins Formular eingetragen - dort vor dem "Add" pruefen, von Hand aenderbar:
+#   Saeure i [mL]  = Anteil_i x Carboxylic acid concentration x Pool volume / 1000 x Molmasse_i / Dichte_i
+#                    Anteil_i = Ratio_i / Summe der Ratio; Saeuren mit ; getrennt in "Carboxylic acid(s)",
+#                    Ratio in derselben Reihenfolge mit ; darunter. Nicht genannte Saeuren = 0 (entfallen).
+#   vol_leitsalz   = Supporting electrolyte concentration x Pool volume / 1        (Vorratsloesung 1 mol/L)
+#   vol_naoh       = Carboxylic acid concentration x Pool volume / (10 x 2)        (10 M NaOH; die 2 = HALBE
+#                    aequimolare Menge, so vom Labor vorgegeben - faellt sie weg, hier "/ 10" schreiben)
+#   spuel_gasrate  = Analytics "max. flow rate" (das IST die Spuelrate, Auskunft Labor 17.12.2026)
+# Von Hand bleibt nur gc_messungen. Fest im Backend, keine Felder mehr: Spannungsgrenze 48 V, Toleranz 0,3 pH,
+# Pause zwischen den Zugaben 1 s, kein vorgelegtes Wasser (Mindestfuellstand 60 %).
+
+# Stoffdaten der Carbonsaeuren (aus docs/Planungstabelle_Konzentrationsexperimente.xlsx im Backend-Repo, Spalten
+# C-Zahl, Dichte, Molmasse). Der Name ist der, der im Plan unter "Carboxylic acid(s)" steht. An welchem PORT eine
+# Saeure haengt, steht NICHT hier, sondern im Backend: config.messstand2.yml, pump1 > dosing > ansatz_ports >
+# carbonsaeuren. Neue Saeure: hier eine Zeile, dort ein Port, in den Routinen ein Feld vol_... und unten eine
+# Zeile `vol_...: { saeure: Name }`.
+carbonsaeuren:
+  namen:         [Setup_parameter, Carboxylic acid(s)]
+  ratio:         [Setup_parameter, Carboxylic acid ratio (molar)]
+  konzentration: [Setup_parameter, Carboxylic acid concentration]     # mol/L, Summe aller Saeuren
+  volumen:       [Setup_parameter, Pool volume]                       # mL
+  stoffe:        # Dichte in g/mL (= g/cm3), Molmasse in g/mol
+    C2:   { dichte: 1.05, molmasse: 60.1 }     # Essigsaeure
+    C3:   { dichte: 0.99, molmasse: 74.1 }     # Propionsaeure
+    n-C4: { dichte: 0.96, molmasse: 88.1 }     # Buttersaeure
+    n-C5: { dichte: 0.94, molmasse: 102.1 }    # Valeriansaeure
+    n-C6: { dichte: 0.93, molmasse: 116.2 }    # Capronsaeure
+    n-C7: { dichte: 0.92, molmasse: 130.2 }    # Oenanthsaeure
+    n-C8: { dichte: 0.91, molmasse: 144.2 }    # Caprylsaeure
 
 vorlage:
   name: Kolbe Messstand II, gekuerzte Vorlage (Stand 12/2026)
@@ -35,44 +63,52 @@ vorlage:
 
 routinen:
 
-  gesamtversuch_1k: &gesamt
-    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
-    parameter:
-      versuch:           { suche: [Setup_parameter, Experiment number], text: true, hinweis: Versuchsnummer, auch Praefix der GC-Laeufe }
-      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
-      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL,
-                           hinweis: "daraus rechnet LABS auch das Post-Handling" }
-      rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
-                           hinweis: "gilt fuer Spuelung und Elektrolyse" }
-      spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
-                           hinweis: N2-Spuelung vor der Elektrolyse }
-      current:           { suche: [Setup_parameter, current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
-                           hinweis: Vorlage in mA, Routine in A }
-      minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
-                           hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
-
-  # ohne microGC: dieselbe Zuordnung; `versuch` gibt es an der Routine nicht und wird dann uebergangen
-  gesamtversuch_1k_ohne_gc:
-    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
-    parameter:
-      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
-      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL,
-                           hinweis: "daraus rechnet LABS auch das Post-Handling" }
-      rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
-                           hinweis: "gilt fuer Spuelung und Elektrolyse" }
-      spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
-                           hinweis: N2-Spuelung vor der Elektrolyse }
-      current:           { suche: [Setup_parameter, current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
-                           hinweis: Vorlage in mA, Routine in A }
-      minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
-                           hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
-
   ansatz: &ansatz
+    parameter: &ansatz_parameter
+      vol_c2:            { saeure: C2,   einheit_routine: mL, runden: 3 }
+      vol_c3:            { saeure: C3,   einheit_routine: mL, runden: 3 }
+      vol_nc4:           { saeure: n-C4, einheit_routine: mL, runden: 3 }
+      vol_nc5:           { saeure: n-C5, einheit_routine: mL, runden: 3 }
+      vol_nc6:           { saeure: n-C6, einheit_routine: mL, runden: 3 }
+      vol_nc7:           { saeure: n-C7, einheit_routine: mL, runden: 3 }
+      vol_nc8:           { saeure: n-C8, einheit_routine: mL, runden: 3 }
+      vol_leitsalz:      { formel: "c * V / 1", einheit_routine: mL, runden: 3,
+                           werte: { c: [Setup_parameter, Supporting electrolyte concentration], V: [Setup_parameter, Pool volume] },
+                           hinweis: "Leitsalz-Konzentration x Gesamtvolumen / 1 (Vorratsloesung 1 mol/L)" }
+      vol_naoh:          { formel: "c * V / (10 * 2)", einheit_routine: mL, runden: 3,
+                           werte: { c: [Setup_parameter, Carboxylic acid concentration], V: [Setup_parameter, Pool volume] },
+                           hinweis: "Saeure-Konzentration x Gesamtvolumen / (10 x 2): halbe aequimolare Menge 10 M NaOH" }
+      ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
+      zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL,
+                           hinweis: "daraus rechnet LABS auch das Post-Handling" }
+  ansatz_neu: *ansatz
+
+  ph_regelung:
     parameter:
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
-  ansatz_neu: *ansatz
-  ph_regelung: *ansatz
+
+  gesamtversuch_1k_ohne_gc:
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
+    parameter: &gesamt_parameter
+      <<: *ansatz_parameter
+      rate:              { suche: [Setup_parameter, flow rate], einheit_vorlage: mL/min, einheit_routine: mL/min,
+                           hinweis: "gilt fuer Spuelung und Elektrolyse" }
+      spuel_gasrate:     { suche: [Analytics, max. flow rate], einheit_routine: mL/min,
+                           hinweis: "N2-Rate der Spuelung = max. flow rate im Blatt Analytics" }
+      spuel_minuten:     { suche: [Analytics, N2 purging before electrolysis], einheit_vorlage: min, einheit_routine: min,
+                           hinweis: N2-Spuelung vor der Elektrolyse }
+      current:           { suche: [Setup_parameter, current], einheit_vorlage: mA, einheit_routine: A, faktor: 0.001, runden: 4,
+                           hinweis: Vorlage in mA, Routine in A }
+      minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
+                           hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
+
+  # mit microGC: dazu die Versuchsnummer; gc_messungen steht nicht im Plan -> von Hand
+  gesamtversuch_1k:
+    nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
+    parameter:
+      <<: *gesamt_parameter
+      versuch:           { suche: [Setup_parameter, Experiment number], text: true, hinweis: Versuchsnummer, auch Praefix der GC-Laeufe }
 
 # Ergebnis-Download: diese Vorlage hat kein Protokollblatt (kein Zeitraster, keine Zeilen Before / After Electrolysis)
 # und kein Blatt Exp_preparation. Eingetragen wird deshalb nur das Datum des Laufs.

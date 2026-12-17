@@ -75,7 +75,7 @@ class UploadVersuchsplanTests(unittest.TestCase):
                                    content_type="multipart/form-data")
         self.assertEqual(antwort.status_code, 200)
         html = antwort.data.decode("utf-8")
-        self.assertIn('value="17.92"', html)                  # vol_carbonsaeure = Summe der drei Saeuren
+        self.assertIn('value="12.495"', html)                 # vol_nc6 = n-Hexanoic acid aus Exp_preparation
         self.assertIn('value="9.5"', html)                    # ziel_ph
         self.assertIn("Von Hand eintragen", html)
         self.assertIn("vol_leitsalz", html)

@@ -71,9 +71,10 @@ def vorlage_bauen(zeile_einfuegen=None, **aenderungen) -> io.BytesIO:
 
 ROUTINEN = {
     "kolbe_elektrolyse_gc": {"versuch": "", "gc_messungen": "", "current": "A", "max_voltage": "V", "minutes": "min", "rate": "mL/min"},
-    "ansatz": {"vol_leitsalz": "mL", "vol_wasser": "mL", "vol_carbonsaeure": "mL", "vol_naoh": "mL", "ziel_ph": "pH",
-               "toleranz": "pH", "zielvolumen": "mL", "pause_zugabe": "s"},
-    "ph_regelung": {"ziel_ph": "pH", "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s",
+    # 17.12.2026: einzelne Carbonsaeuren; vol_wasser, toleranz, pause_zugabe sind im Backend fest
+    "ansatz": {"vol_c2": "mL", "vol_c3": "mL", "vol_nc4": "mL", "vol_nc5": "mL", "vol_nc6": "mL", "vol_nc7": "mL", "vol_nc8": "mL",
+               "vol_leitsalz": "mL", "vol_naoh": "mL", "ziel_ph": "pH", "zielvolumen": "mL"},
+    "ph_regelung": {"ziel_ph": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s",
                     "startvolumen": "mL", "zielvolumen": "mL"},
     "kolbe_n2_spuelung": {"rate": "mL/min", "minutes": "min"},
 }
@@ -213,12 +214,12 @@ class AnsatzTests(unittest.TestCase):
 
     def test_ansatz(self):
         e = self.plan.fuer_routine("ansatz", ROUTINEN["ansatz"])
-        self.assertEqual(e.werte, {"vol_wasser": "50", "vol_carbonsaeure": "17.92", "ziel_ph": "9.5", "zielvolumen": "100"})
-        self.assertEqual(e.offen, ["vol_leitsalz", "vol_naoh", "toleranz", "pause_zugabe"])
+        self.assertEqual(e.werte, {"vol_nc4": "3.441", "vol_nc6": "12.495", "vol_nc8": "1.981", "ziel_ph": "9.5",
+                                   "zielvolumen": "100"})
+        self.assertEqual(e.offen, ["vol_c2", "vol_c3", "vol_nc5", "vol_nc7", "vol_leitsalz", "vol_naoh"])
         zeile = {z.parameter: z for z in e.zeilen}
-        self.assertEqual(zeile["vol_carbonsaeure"].roh, "3.4414 + 12.4946 + 1.9808")
+        self.assertEqual(zeile["vol_nc6"].roh, "12.4946")
         self.assertIn("Zelle leer", zeile["vol_naoh"].hinweis)
-        self.assertIn("Port 6", zeile["vol_carbonsaeure"].hinweis)
 
     def test_naoh_eingetragen(self):
         plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "x.xlsx")
@@ -229,22 +230,22 @@ class AnsatzTests(unittest.TestCase):
     def test_ph_regelung(self):
         e = self.plan.fuer_routine("ph_regelung", ROUTINEN["ph_regelung"])
         self.assertEqual(e.werte, {"ziel_ph": "9.5", "zielvolumen": "100"})
-        self.assertEqual(len(e.offen), 5)
+        self.assertEqual(len(e.offen), 4)
 
 
 class GesamtversuchTests(unittest.TestCase):
     """15.12.2026: gesamtversuch_1k (Messstand II) - ein Plan belegt den ganzen Versuch vor."""
-    PARAMETER = {"versuch": "", "vol_carbonsaeure": "mL", "vol_leitsalz": "mL", "vol_wasser": "mL", "vol_naoh": "mL",
-                 "ziel_ph": "pH", "toleranz": "pH",
-                 "zielvolumen": "mL", "pause_zugabe": "s", "rate": "mL/min", "spuel_gasrate": "mL/min",
-                 "spuel_minuten": "min", "current": "A", "max_voltage": "V", "minutes": "min", "gc_messungen": ""
+    PARAMETER = {"versuch": "", "vol_c2": "mL", "vol_c3": "mL", "vol_nc4": "mL", "vol_nc5": "mL", "vol_nc6": "mL", "vol_nc7": "mL", "vol_nc8": "mL",
+                 "vol_leitsalz": "mL", "vol_naoh": "mL", "ziel_ph": "pH",
+                 "zielvolumen": "mL", "rate": "mL/min", "spuel_gasrate": "mL/min",
+                 "spuel_minuten": "min", "current": "A", "minutes": "min", "gc_messungen": ""
                  }
 
     def test_vorbelegung(self):
         plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "Experiment_26174.xlsx")
         e = plan.fuer_routine("gesamtversuch_1k", self.PARAMETER)
         self.assertEqual(e.werte, {
-            "versuch": "26174", "vol_wasser": "50", "vol_carbonsaeure": "17.92", "vol_naoh": "10", "ziel_ph": "9.5",
+            "versuch": "26174", "vol_nc4": "3.441", "vol_nc6": "12.495", "vol_nc8": "1.981", "vol_naoh": "10", "ziel_ph": "9.5",
             "zielvolumen": "100", "rate": "100", "spuel_minuten": "10", "current": "0.55", "minutes": "219.3",
             "gc_messungen": "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219"})
         self.assertEqual(set(e.offen), set(self.PARAMETER) - set(e.werte))
@@ -261,7 +262,7 @@ class GesamtversuchTests(unittest.TestCase):
         plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "Experiment_26174.xlsx")
         e = plan.fuer_routine("gesamtversuch_1k_ohne_gc", parameter)
         self.assertEqual(e.werte, {
-            "vol_wasser": "50", "vol_carbonsaeure": "17.92", "vol_naoh": "10", "ziel_ph": "9.5",
+            "vol_nc4": "3.441", "vol_nc6": "12.495", "vol_nc8": "1.981", "vol_naoh": "10", "ziel_ph": "9.5",
             "zielvolumen": "100", "rate": "100", "spuel_minuten": "10", "current": "0.55", "minutes": "219.3"})
         self.assertEqual(e.hinweise, [])
         self.assertEqual(plan.vorlage["ausgabe"]["gesamtversuch_1k_ohne_gc"], plan.vorlage["ausgabe"]["gesamtversuch_1k"])
@@ -279,7 +280,7 @@ class EchteVorlageTests(unittest.TestCase):
             e = plan.fuer_routine("kolbe_elektrolyse_gc", ROUTINEN["kolbe_elektrolyse_gc"])
             self.assertIn("minutes", e.werte, pfad)
             e = plan.fuer_routine("ansatz", ROUTINEN["ansatz"])
-            self.assertIn("vol_carbonsaeure", e.werte, pfad)
+            self.assertIn("vol_nc6", e.werte, pfad)
 
 
 if __name__ == "__main__":

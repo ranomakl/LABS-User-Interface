@@ -138,23 +138,23 @@ routinen:
   # docs/fragen_excel_vorlage_18-11-2026.txt im Backend-Repo), vol_leitsalz bleibt leer.
   ansatz:
     parameter:
-      vol_wasser:        { suche: [Exp_preparation, "Water (part 1)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
-                           hinweis: "Water (part 1) = Pool/2" }
-      vol_carbonsaeure:  { summe: [[Exp_preparation, n-butanoic acid], [Exp_preparation, n-Hexanoic acid], [Exp_preparation, n-Octanoic acid]], einheit_routine: mL, runden: 2,
-                           hinweis: "Summe n-C4 + n-C6 + n-C8 (fertige Mischung an Port 6)" }
+      # 17.12.2026: die Saeuren haengen einzeln am Ventil - je Saeure ihr Volumen aus Exp_preparation
+      vol_nc4:           { suche: [Exp_preparation, n-butanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
+      vol_nc6:           { suche: [Exp_preparation, n-Hexanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
+      vol_nc8:           { suche: [Exp_preparation, n-Octanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
       vol_naoh:          { suche: [Exp_preparation, "+ NaOH (10 M)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
                            hinweis: "10 M NaOH, Handeintrag in der Vorlage (aequimolar zur Carbonsaeure)" }
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
       # vol_leitsalz: Na2SO4 in g (Exp_preparation!B17) - Umrechnung offen
-      # toleranz, pause_zugabe: nicht in der Vorlage. Dosen und Wartezeit der pH-Regelung sind seit 17.12.2026 fest
+      # Fest im Backend (17.12.2026): Toleranz 0,3, Pause 1 s, kein vol_wasser. Dosen und Wartezeit der pH-Regelung sind seit 17.12.2026 fest
       # (Backend: 5 % / 1 % von vol_naoh / 1,04, Wartezeit 15 s).
 
   ph_regelung:
     parameter:
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL }
-      # toleranz, vol_gross, vol_klein, wartezeit_ph_messung, startvolumen: nicht in der Vorlage
+      # vol_gross, vol_klein, wartezeit_ph_messung, startvolumen: nicht in der Vorlage (Toleranz fest 0,3)
 
   # ---------------------------------------------------------------- Messstand II: Gesamtversuch Einkammer
   # 15.12.2026: der ganze Versuch in einer Routine (Ansatz -> Gas-Spuelung -> Elektrolyse mit GC -> Post-Handling,
@@ -165,10 +165,10 @@ routinen:
     nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
     parameter:
       versuch:           { suche: [Setup_parameter, Experiment number], text: true, hinweis: Versuchsnummer, auch Praefix der GC-Laeufe }
-      vol_wasser:        { suche: [Exp_preparation, Water (part 1)], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
-                           hinweis: "Water (part 1) = Pool/2" }
-      vol_carbonsaeure:  { summe: [[Exp_preparation, n-butanoic acid], [Exp_preparation, n-Hexanoic acid], [Exp_preparation, n-Octanoic acid]], einheit_routine: mL, runden: 2,
-                           hinweis: "Summe n-C4 + n-C6 + n-C8 (fertige Mischung an Port 6)" }
+      # 17.12.2026: die Saeuren haengen einzeln am Ventil - je Saeure ihr Volumen aus Exp_preparation
+      vol_nc4:           { suche: [Exp_preparation, n-butanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
+      vol_nc6:           { suche: [Exp_preparation, n-Hexanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
+      vol_nc8:           { suche: [Exp_preparation, n-Octanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
       vol_naoh:          { suche: [Exp_preparation, "+ NaOH (10 M)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
                            hinweis: "10 M NaOH, Handeintrag in der Vorlage (aequimolar zur Carbonsaeure)" }
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
@@ -183,18 +183,18 @@ routinen:
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
       gc_messungen:      { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
                            hinweis: "GC-Messzeitpunkte = Zeitraster des Protokollblatts; 0 eintragen = Dauermessung" }
-      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz,
-      # pause_zugabe, spuel_gasrate, max_voltage. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
+      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), spuel_gasrate, die uebrigen Saeuren (C2, C3, n-C5,
+      # n-C7 -> von Hand, 0 = entfaellt). Fest im Backend: Toleranz, Pause, 48 V. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
       # (alles aus zielvolumen berechnet).
 
   # 17.12.2026: dieselbe Kette ohne microGC - ohne versuch und gc_messungen
   gesamtversuch_1k_ohne_gc:
     nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
     parameter:
-      vol_wasser:        { suche: [Exp_preparation, Water (part 1)], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
-                           hinweis: "Water (part 1) = Pool/2" }
-      vol_carbonsaeure:  { summe: [[Exp_preparation, n-butanoic acid], [Exp_preparation, n-Hexanoic acid], [Exp_preparation, n-Octanoic acid]], einheit_routine: mL, runden: 2,
-                           hinweis: "Summe n-C4 + n-C6 + n-C8 (fertige Mischung an Port 6)" }
+      # 17.12.2026: die Saeuren haengen einzeln am Ventil - je Saeure ihr Volumen aus Exp_preparation
+      vol_nc4:           { suche: [Exp_preparation, n-butanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
+      vol_nc6:           { suche: [Exp_preparation, n-Hexanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
+      vol_nc8:           { suche: [Exp_preparation, n-Octanoic acid], einheit_vorlage: mL, einheit_routine: mL, runden: 3 }
       vol_naoh:          { suche: [Exp_preparation, "+ NaOH (10 M)"], einheit_vorlage: mL, einheit_routine: mL, runden: 2,
                            hinweis: "10 M NaOH, Handeintrag in der Vorlage (aequimolar zur Carbonsaeure)" }
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
@@ -207,8 +207,8 @@ routinen:
                            hinweis: Vorlage in mA, Routine in A }
       minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
-      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), toleranz,
-      # pause_zugabe, spuel_gasrate, max_voltage. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
+      # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), spuel_gasrate, die uebrigen Saeuren (C2, C3, n-C5,
+      # n-C7 -> von Hand, 0 = entfaellt). Fest im Backend: Toleranz, Pause, 48 V. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
       # (alles aus zielvolumen berechnet).
 
 # ======================================================================================================
@@ -281,7 +281,7 @@ ausgabe:
   # Base UND Saeure); fuer "NaOH (10 M)" werden die festen Zugaben Leitsalz/Carbonsaeure abgezogen.
   ansatz:
     zellen:
-      naoh: { suche: [Exp_preparation, "+ NaOH (10 M)"], observable: pump1.dosed_ml, art: letzter, minus_parameter: [vol_carbonsaeure, vol_leitsalz],
+      naoh: { suche: [Exp_preparation, "+ NaOH (10 M)"], observable: pump1.dosed_ml, art: letzter, minus_parameter: [vol_c2, vol_c3, vol_nc4, vol_nc5, vol_nc6, vol_nc7, vol_nc8, vol_leitsalz],
                              runden: 3, hinweis: "enthaelt auch die Saeure-Dosen der pH-Regelung" }
       end_ph: { suche: [Exp_preparation, final pH], observable: liquiline.ph_value, art: letzter, runden: 2 }
       datum: { suche: [Setup_parameter, Experiment date], quelle: startdatum }
@@ -312,7 +312,7 @@ ausgabe:
     zellen:
       datum: { suche: [Setup_parameter, Experiment date], quelle: startdatum }
       ph_vorher: { suche: [Exp_protocol, Before], spalte: C, observable: liquiline.ph_value, art: vor_start, runden: 2 }
-      naoh: { suche: [Exp_preparation, "+ NaOH (10 M)"], observable: pump1.dosed_ml, art: vor_start, minus_parameter: [vol_carbonsaeure, vol_leitsalz],
+      naoh: { suche: [Exp_preparation, "+ NaOH (10 M)"], observable: pump1.dosed_ml, art: vor_start, minus_parameter: [vol_c2, vol_c3, vol_nc4, vol_nc5, vol_nc6, vol_nc7, vol_nc8, vol_leitsalz],
               runden: 3, hinweis: "enthaelt auch die Saeure-Dosen der pH-Regelung" }
       end_ph: { suche: [Exp_preparation, final pH], observable: liquiline.ph_value, art: vor_start, runden: 2,
                 hinweis: "pH nach Ansatz und Spuelung, direkt vor der Elektrolyse" }

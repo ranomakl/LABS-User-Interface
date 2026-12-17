@@ -96,7 +96,7 @@ class AnsatzBefuellenTests(unittest.TestCase):
         values = {"pump1": {"dosed_ml": [[T0, 0.0], [T0 + 100, 18.0], [T0 + 500, 29.4]]},
                   "liquiline": {"ph_value": [[T0, 3.2], [T0 + 500, 9.45]]}}
         lauf = {"experiment_id": "D-Ansatz-3", "starting_time": T0, "finishing_time": T0 + 600,
-                "parameters": {"vol_carbonsaeure": {"value": 17.92, "unit": "mL"}, "vol_leitsalz": {"value": 0, "unit": "mL"}}}
+                "parameters": {"vol_nc6": {"value": 17.92, "unit": "mL"}, "vol_leitsalz": {"value": 0, "unit": "mL"}}}
         b, protokoll = vb.befuellen(vorlage_bauen().getvalue(), "ansatz", ausgabe_block("ansatz"), lauf, values)
         wb = openpyxl.load_workbook(io.BytesIO(b))
         self.assertAlmostEqual(wb["Exp_preparation"]["B12"].value, 29.4 - 17.92, places=3)   # NaOH = dosiert - feste Zugaben
@@ -133,7 +133,7 @@ class SucheBefuellenTests(unittest.TestCase):
     def test_ansatz_mit_eingefuegter_zeile(self):
         values = {"pump1": {"dosed_ml": [[T0, 0.0], [T0 + 500, 29.4]]}, "liquiline": {"ph_value": [[T0 + 500, 9.45]]}}
         lauf = {"experiment_id": "D-Ansatz-3", "starting_time": T0, "finishing_time": T0 + 600,
-                "parameters": {"vol_carbonsaeure": {"value": 17.92, "unit": "mL"}}}
+                "parameters": {"vol_nc6": {"value": 17.92, "unit": "mL"}}}
         vorlage = vorlage_bauen(zeile_einfuegen={"Exp_preparation": 9}).getvalue()
         b, protokoll = vb.befuellen(vorlage, "ansatz", ausgabe_block("ansatz"), lauf, values)
         ws = openpyxl.load_workbook(io.BytesIO(b))["Exp_preparation"]
@@ -174,7 +174,7 @@ def gesamt_lauf(ansatz_min=40, elektrolyse_min=219, post_min=30, takt_s=10):
     }
     lauf = {"experiment_id": "D-Gesamt-1", "experiment_type": "gesamtversuch_1k", "starting_time": T0,
             "finishing_time": t_fertig, "final_state": "Finished",
-            "parameters": {"vol_carbonsaeure": {"value": 17.92, "unit": "mL"}, "vol_leitsalz": {"value": 0, "unit": "mL"},
+            "parameters": {"vol_nc6": {"value": 17.92, "unit": "mL"}, "vol_leitsalz": {"value": 0, "unit": "mL"},
                            "minutes": {"value": elektrolyse_min, "unit": "min"}}}
     return lauf, values
 
