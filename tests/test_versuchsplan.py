@@ -70,7 +70,7 @@ def vorlage_bauen(zeile_einfuegen=None, **aenderungen) -> io.BytesIO:
 
 
 ROUTINEN = {
-    "kolbe_elektrolyse_gc": {"versuch": "", "gc_minutes": "", "current": "A", "max_voltage": "V", "minutes": "min", "rate": "mL/min"},
+    "kolbe_elektrolyse_gc": {"versuch": "", "gc_messungen": "", "current": "A", "max_voltage": "V", "minutes": "min", "rate": "mL/min"},
     "ansatz": {"vol_leitsalz": "mL", "vol_wasser": "mL", "vol_carbonsaeure": "mL", "vol_naoh": "mL", "ziel_ph": "pH",
                "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s", "zielvolumen": "mL",
                "pause_zugabe": "s"},
@@ -175,7 +175,7 @@ class KolbeTests(unittest.TestCase):
     def test_elektrolyse_gc(self):
         e = self.plan.fuer_routine("kolbe_elektrolyse_gc", ROUTINEN["kolbe_elektrolyse_gc"])
         self.assertEqual(e.werte, {"versuch": "26174", "rate": "100", "current": "0.55", "minutes": "219.3",
-                                   "gc_minutes": "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219"})
+                                   "gc_messungen": "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219"})
         self.assertEqual(e.offen, ["max_voltage"])
         self.assertEqual([h for h in e.hinweise if "Two-Chamber" in h], [])
         zeile = {z.parameter: z for z in e.zeilen}
@@ -239,7 +239,7 @@ class GesamtversuchTests(unittest.TestCase):
     PARAMETER = {"versuch": "", "vol_carbonsaeure": "mL", "vol_leitsalz": "mL", "vol_wasser": "mL", "vol_naoh": "mL",
                  "ziel_ph": "pH", "toleranz": "pH", "vol_gross": "mL", "vol_klein": "mL", "wartezeit_ph_messung": "s",
                  "zielvolumen": "mL", "pause_zugabe": "s", "rate": "mL/min", "spuel_gasrate": "mL/min",
-                 "spuel_minuten": "min", "current": "A", "max_voltage": "V", "minutes": "min", "gc_minutes": "",
+                 "spuel_minuten": "min", "current": "A", "max_voltage": "V", "minutes": "min", "gc_messungen": "",
                  "vol_cyclohexan": "mL", "vol_wasser_1": "mL", "vol_wasser_2": "mL", "leeren_start": "min",
                  "leeren_cyclohexan": "min", "leeren_wasser_1": "min", "leeren_wasser_2": "min", "n2_minuten": "min"}
 
@@ -249,7 +249,7 @@ class GesamtversuchTests(unittest.TestCase):
         self.assertEqual(e.werte, {
             "versuch": "26174", "vol_wasser": "50", "vol_carbonsaeure": "17.92", "vol_naoh": "10", "ziel_ph": "9.5",
             "zielvolumen": "100", "rate": "100", "spuel_minuten": "10", "current": "0.55", "minutes": "219.3",
-            "gc_minutes": "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219"})
+            "gc_messungen": "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219"})
         self.assertEqual(set(e.offen), set(self.PARAMETER) - set(e.werte))
         self.assertEqual(e.hinweise, [], "alle Parameter der Zuordnung gibt es an der Routine, Einheiten stimmen")
 

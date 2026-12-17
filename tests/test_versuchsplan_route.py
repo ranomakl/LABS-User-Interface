@@ -57,7 +57,7 @@ class UploadVersuchsplanTests(unittest.TestCase):
         routine = ExperimentalRoutines.add_routine(name)
         self.station.register_routine_in_station(routine)
         for pname, unit in ROUTINEN[name].items():
-            param = Parameters(name=pname, unit=unit, note=None, data_type="float" if pname not in ("versuch", "gc_minutes") else "str",
+            param = Parameters(name=pname, unit=unit, note=None, data_type="float" if pname not in ("versuch", "gc_messungen") else "str",
                                static_param=False, default_value=0.0)
             param.save()
             routine.add_parameter(param)
