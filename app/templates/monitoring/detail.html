@@ -33,6 +33,39 @@
         </div>
     </div>
 
+    <!-- 21.12.2026 Dauerbetrieb und Auffangglaeser (Messstand II). Schalter: an = die Warteschlange laeuft von selbst
+         durch, aus = nach jedem Versuch anhalten. Schalter und Glaeser erscheinen nur, wenn die Station Glaeser hat. -->
+    <div class="row mt-3 align-items-center" id="dauerbetrieb_feld" style="display: none;">
+        <div class="col-auto">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="dauerbetrieb_schalter">
+                <label class="form-check-label" for="dauerbetrieb_schalter" id="dauerbetrieb_text">Dauerbetrieb</label>
+            </div>
+        </div>
+    </div>
+    <div id="glaeser_feld" class="card mt-2" style="display: none; max-width: 46rem;">
+        <div class="card-body py-2">
+            <div class="fw-bold mb-2">Auffanggl&auml;ser</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div id="glas_A" class="border rounded p-2">
+                        <div><strong>Glas A</strong> <span id="glas_A_stand" class="badge bg-secondary">?</span></div>
+                        <div id="glas_A_hinweis" class="small text-muted" style="min-height: 1.4em;"></div>
+                        <button type="button" id="glas_A_knopf" class="btn btn-sm btn-outline-primary mt-1">Glas A getauscht</button>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div id="glas_B" class="border rounded p-2">
+                        <div><strong>Glas B</strong> <span id="glas_B_stand" class="badge bg-secondary">?</span></div>
+                        <div id="glas_B_hinweis" class="small text-muted" style="min-height: 1.4em;"></div>
+                        <button type="button" id="glas_B_knopf" class="btn btn-sm btn-outline-primary mt-1">Glas B getauscht</button>
+                    </div>
+                </div>
+            </div>
+            <div id="glaeser_meldung" class="small text-danger mt-1"></div>
+        </div>
+    </div>
+
     <br>
     <div id="experiment_tables"></div>
 </div>
@@ -97,12 +130,70 @@
             status_div.className = `alert alert-${kind} py-2 mb-3`;
             start_button.className = waiting ? "btn btn-success labs-waiting" : "btn btn-primary";
         };
+        // 21.12.2026 Dauerbetrieb und Auffangglaeser
+        const dauer_schalter = document.getElementById("dauerbetrieb_schalter");
+        const dauer_text = document.getElementById("dauerbetrieb_text");
+        const glaeser_feld = document.getElementById("glaeser_feld");
+        const glaeser_meldung = document.getElementById("glaeser_meldung");
+        const dauer_url = "{{ url_for('monitoring.api_dauerbetrieb', station_id = station.id, an = 0) }}".replace(/0$/, "");
+        const glas_url = "{{ url_for('monitoring.api_glas_getauscht', station_id = station.id, glas = 'A') }}".replace(/A$/, "");
+        const befehl = async (url) => {
+            glaeser_meldung.textContent = "";
+            try {
+                const response = await fetch(url, { method: "POST" });
+                const antwort = await response.json();
+                if (!response.ok) { glaeser_meldung.textContent = antwort.error || `HTTP ${response.status}`; }
+            } catch (error) {
+                glaeser_meldung.textContent = `Nicht ausgeführt: ${error.message}`;
+            }
+            poll_status();
+        };
+        dauer_schalter.addEventListener("change", () => befehl(dauer_url + (dauer_schalter.checked ? "1" : "0")));
+        for (const glas of ["A", "B"]) {
+            document.getElementById(`glas_${glas}_knopf`).addEventListener("click", () => befehl(glas_url + glas));
+        }
+        const zeige_dauerbetrieb = (s, offline) => {
+            // nur an Stationen mit Auffangglaesern (Messstand II); Messstand I bleibt beim Schrittmodus
+            if (s.auffangglaeser) { document.getElementById("dauerbetrieb_feld").style.display = ""; }
+            dauer_schalter.disabled = offline;
+            if (offline) { return; }
+            dauer_schalter.checked = !s.step_mode;
+            dauer_text.textContent = s.step_mode
+                ? "Dauerbetrieb aus: nach jedem Versuch anhalten"
+                : "Dauerbetrieb an: die Warteschlange läuft von selbst durch";
+        };
+        const zeige_glaeser = (g) => {
+            glaeser_feld.style.display = g ? "" : "none";
+            if (!g) { return; }
+            for (const glas of ["A", "B"]) {
+                const stand = document.getElementById(`glas_${glas}_stand`);
+                const hinweis = document.getElementById(`glas_${glas}_hinweis`);
+                const knopf = document.getElementById(`glas_${glas}_knopf`);
+                const feld = document.getElementById(`glas_${glas}`);
+                const frisch = g[glas] === "frisch";
+                const aktiv = g.aktiv === glas;
+                const wartet = g.wartet === glas;
+                stand.textContent = aktiv ? "wird befüllt" : (frisch ? "frisch" : "voll");
+                stand.className = "badge " + (aktiv ? "bg-primary" : (frisch ? "bg-success" : "bg-danger"));
+                let text = "";
+                if (wartet) { text = "Der Versuch wartet auf dieses Glas: tauschen und bestätigen."; }
+                else if (aktiv) { text = "Der laufende Versuch entleert hierhin."; }
+                else if (g.naechstes === glas) { text = frisch ? "Kommt als nächstes dran." : "Kommt als nächstes dran - bitte tauschen."; }
+                hinweis.textContent = text;
+                feld.className = "border rounded p-2" + (wartet ? " border-danger border-2 bg-warning-subtle" : "");
+                // bestaetigen nur, wenn das Glas voll ist und nicht gerade befuellt wird
+                knopf.disabled = frisch || aktiv;
+                knopf.className = "btn btn-sm mt-1 " + (wartet ? "btn-danger labs-waiting" : (knopf.disabled ? "btn-outline-secondary" : "btn-primary"));
+            }
+        };
         const poll_status = async () => {
             try {
                 const response = await fetch(status_url, { cache: "no-store" });
                 if (!response.ok) { throw new Error(`HTTP ${response.status}`); }
                 const s = await response.json();
                 const raw = String(s.raw_status || "").toLowerCase();
+                zeige_dauerbetrieb(s, raw === "offline");
+                zeige_glaeser(s.auffangglaeser);
                 if (raw === "offline") {
                     set_status("Status: backend offline", "danger", false);
                 } else if (s.waiting_for_start && s.finished_runs > 0) {
@@ -118,7 +209,11 @@
                             part += ` (${s.teilschritt.unterschritt.nummer}/${s.teilschritt.unterschritt.anzahl}: ${s.teilschritt.unterschritt.name})`;
                         }
                     }
-                    set_status(`Status: Running - step ${s.current_run_number} of ${s.total_experiments_queued}: ${s.running_experiment_name}${part}`, "primary", false);
+                    if (s.auffangglaeser && s.auffangglaeser.wartet) {
+                        set_status(`Status: Waiting - ${s.running_experiment_name} wartet vor dem Post-Handling auf ein frisches Glas ${s.auffangglaeser.wartet}: Glas tauschen und "Glas ${s.auffangglaeser.wartet} getauscht" drücken`, "warning", false);
+                    } else {
+                        set_status(`Status: Running - step ${s.current_run_number} of ${s.total_experiments_queued}: ${s.running_experiment_name}${part}`, "primary", false);
+                    }
                 } else if (raw === "stopped" || raw === "failed") {
                     set_status(`Status: ${s.status} - restart the backend before continuing`, "danger", false);
                 } else {

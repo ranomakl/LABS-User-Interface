@@ -105,6 +105,7 @@ def get_station_status(station) -> dict:
             "next_experiment_name": "",
             "waiting_for_start": False,
             "teilschritt": None,
+            "auffangglaeser": None,
         }
 
     raw_status = json_data["status"]
@@ -168,6 +169,8 @@ def get_station_status(station) -> dict:
         waiting_for_start=waiting,
         # 17.12.2026: laufender Teilschritt einer Kette (Gesamtversuch) fuer die Statuszeile; None sonst
         teilschritt=json_data.get("teilschritt"),
+        # 21.12.2026: Stand der beiden Auffangglaeser (Messstand II) fuer die Stationsseite; None = Station hat keine
+        auffangglaeser=json_data.get("auffangglaeser"),
     )
     return station_dict
 
@@ -315,6 +318,33 @@ def api_stop(station_address):
     request_url = f"http://{station_address}/api/stop"
     requests.post(request_url)
     return "", 204
+
+
+def _station_befehl(station_id, funktion, daten):
+    """Befehl an das Backend der Station weiterreichen; Antwort des Backends als JSON, Fehlertext mit Status 502."""
+    station = ExperimentalStation.query.get_or_404(station_id)
+    try:
+        antwort = requests.post(f"http://{station.address}/api/{funktion}", data=daten, timeout=10)
+    except requests.exceptions.RequestException as exc:
+        return jsonify(error=f"Station nicht erreichbar: {exc}"), 502
+    if antwort.status_code != 200:
+        return jsonify(error=antwort.text or f"HTTP {antwort.status_code}"), 502
+    return jsonify(json.loads(antwort.text))
+
+
+@monitoring_blueprint.route("/api/monitoring/dauerbetrieb/<int:station_id>/<int:an>", methods=["POST"])
+def api_dauerbetrieb(station_id, an):
+    """Schalter "Dauerbetrieb" der Stationsseite (21.12.2026): an = die Warteschlange laeuft von selbst durch,
+    aus = nach jedem Versuch anhalten (Schrittmodus). Gilt bis zum Neustart des Backends."""
+    return _station_befehl(station_id, "set_step_mode", {"step_mode": "false" if an else "true"})
+
+
+@monitoring_blueprint.route("/api/monitoring/glas_getauscht/<int:station_id>/<string:glas>", methods=["POST"])
+def api_glas_getauscht(station_id, glas):
+    """Knopf "Glas A/B getauscht" der Stationsseite (21.12.2026): das Auffangglas ist wieder leer."""
+    if glas not in ("A", "B"):
+        abort(400)
+    return _station_befehl(station_id, "glas_getauscht", {"glas": json.dumps(glas)})
 
 
 def call_station_api_stream(request_url, args, *kargs):
