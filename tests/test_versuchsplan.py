@@ -238,16 +238,15 @@ class GesamtversuchTests(unittest.TestCase):
     PARAMETER = {"versuch": "", "vol_c2": "mL", "vol_c3": "mL", "vol_nc4": "mL", "vol_nc5": "mL", "vol_nc6": "mL", "vol_nc7": "mL", "vol_nc8": "mL",
                  "vol_leitsalz": "mL", "vol_naoh": "mL", "ziel_ph": "pH",
                  "zielvolumen": "mL", "rate": "mL/min", "spuel_gasrate": "mL/min",
-                 "spuel_minuten": "min", "current": "A", "minutes": "min", "gc_messungen": ""
-                 }
+                 "spuel_minuten": "min", "current": "A", "minutes": "min"
+                 }    # 22.12.2026: kein gc_messungen mehr, der microGC misst an Messstand II immer durchgehend
 
     def test_vorbelegung(self):
         plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "Experiment_26174.xlsx")
         e = plan.fuer_routine("gesamtversuch_1k", self.PARAMETER)
         self.assertEqual(e.werte, {
             "versuch": "26174", "vol_nc4": "3.441", "vol_nc6": "12.495", "vol_nc8": "1.981", "vol_naoh": "10", "ziel_ph": "9.5",
-            "zielvolumen": "100", "rate": "100", "spuel_minuten": "10", "current": "0.55", "minutes": "219.3",
-            "gc_messungen": "0;10;20;30;40;50;60;80;100;120;140;160;180;200;219"})
+            "zielvolumen": "100", "rate": "100", "spuel_minuten": "10", "current": "0.55", "minutes": "219.3"})
         self.assertEqual(set(e.offen), set(self.PARAMETER) - set(e.werte))
         self.assertEqual(e.hinweise, [], "alle Parameter der Zuordnung gibt es an der Routine, Einheiten stimmen")
 
@@ -257,8 +256,8 @@ class GesamtversuchTests(unittest.TestCase):
         self.assertTrue(any("Two-Chamber" in h for h in e.hinweise), e.hinweise)
 
     def test_ohne_gc(self):
-        # 17.12.2026: gesamtversuch_1k_ohne_gc - dieselbe Vorbelegung ohne versuch und gc_messungen
-        parameter = {k: v for k, v in self.PARAMETER.items() if k not in ("versuch", "gc_messungen")}
+        # 17.12.2026: gesamtversuch_1k_ohne_gc - dieselbe Vorbelegung ohne versuch
+        parameter = {k: v for k, v in self.PARAMETER.items() if k != "versuch"}
         plan = vp.Versuchsplan.laden(vorlage_bauen(**{"Exp_preparation!B12": 10}), "Experiment_26174.xlsx")
         e = plan.fuer_routine("gesamtversuch_1k_ohne_gc", parameter)
         self.assertEqual(e.werte, {

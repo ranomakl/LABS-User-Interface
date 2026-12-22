@@ -181,13 +181,13 @@ routinen:
                            hinweis: Vorlage in mA, Routine in A }
       minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
-      gc_messungen:      { zahlen: Exp_protocol!A, trenner: ";", ganzzahl: true,
-                           hinweis: "GC-Messzeitpunkte = Zeitraster des Protokollblatts; 0 eintragen = Dauermessung" }
+      # 22.12.2026: kein gc_messungen mehr - an Messstand II misst der microGC immer durchgehend (fest im Backend);
+      # das Zeitraster des Protokollblatts wird fuer den GC nicht mehr uebernommen.
       # nicht in der Vorlage: vol_leitsalz (Na2SO4 steht in g), spuel_gasrate, die uebrigen Saeuren (C2, C3, n-C5,
       # n-C7 -> von Hand, 0 = entfaellt). Fest im Backend: Toleranz, Pause, 48 V. Das Post-Handling hat seit 17.12.2026 keine eigenen Felder mehr
       # (alles aus zielvolumen berechnet).
 
-  # 17.12.2026: dieselbe Kette ohne microGC - ohne versuch und gc_messungen
+  # 17.12.2026: dieselbe Kette ohne microGC - ohne versuch
   gesamtversuch_1k_ohne_gc:
     nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
     parameter:

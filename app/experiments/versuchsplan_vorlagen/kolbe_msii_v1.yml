@@ -19,7 +19,8 @@
 #                    aequimolare Menge, dazu immer x 1,04 - Korrektur des Labors vom 22.12.2026, vorher stand
 #                    die 2 faelschlich im Nenner. Das Backend teilt fuer die Dosen wieder durch 1,04.)
 #   spuel_gasrate  = Analytics "max. flow rate" (das IST die Spuelrate, Auskunft Labor 17.12.2026)
-# Von Hand bleibt nur gc_messungen. Fest im Backend, keine Felder mehr: Spannungsgrenze 48 V, Toleranz 0,3 pH,
+# Von Hand bleibt nichts mehr (22.12.2026: der microGC misst an Messstand II immer durchgehend, kein Feld
+# gc_messungen mehr). Fest im Backend, keine Felder mehr: Spannungsgrenze 48 V, Toleranz 0,3 pH,
 # Pause zwischen den Zugaben 1 s, kein vorgelegtes Wasser (Mindestfuellstand 60 %).
 
 # Stoffdaten der Carbonsaeuren (aus docs/Planungstabelle_Konzentrationsexperimente.xlsx im Backend-Repo, Spalten
@@ -104,7 +105,7 @@ routinen:
       minutes:           { suche: [Setup_parameter, Duration], einheit_vorlage: min, einheit_routine: min, runden: 1,
                            hinweis: Dauer der Elektrolyse (Formel in der Vorlage) }
 
-  # mit microGC: dazu die Versuchsnummer; gc_messungen steht nicht im Plan -> von Hand
+  # mit microGC: dazu die Versuchsnummer; der GC misst durchgehend (fest im Backend, 22.12.2026)
   gesamtversuch_1k:
     nur_wenn: { suche: [Setup_parameter, one- or two-chamber], wert: One-Chamber }
     parameter:

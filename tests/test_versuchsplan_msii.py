@@ -14,8 +14,8 @@ from tests.test_versuchsplan_befuellen import gesamt_lauf
 # sind im Backend fest
 GESAMT = {"versuch": "", "vol_c2": "mL", "vol_c3": "mL", "vol_nc4": "mL", "vol_nc5": "mL", "vol_nc6": "mL", "vol_nc7": "mL", "vol_nc8": "mL",
           "vol_leitsalz": "mL", "vol_naoh": "mL", "ziel_ph": "pH", "zielvolumen": "mL", "rate": "mL/min",
-          "spuel_gasrate": "mL/min", "spuel_minuten": "min", "current": "A", "minutes": "min",
-          "gc_messungen": "Anzahl, 0 = durchgehend"}
+          "spuel_gasrate": "mL/min", "spuel_minuten": "min", "current": "A", "minutes": "min"}
+# 22.12.2026: kein gc_messungen mehr - der microGC misst an Messstand II immer durchgehend
 GERECHNET = {"vol_c2": "0", "vol_c3": "0", "vol_nc4": "0", "vol_nc5": "0", "vol_nc7": "0", "vol_nc8": "0", "vol_nc6": "6.247", "vol_leitsalz": "25", "vol_naoh": "10.4"}
 
 
@@ -51,11 +51,11 @@ class MsiiVorlageTests(unittest.TestCase):
         e = plan.fuer_routine("gesamtversuch_1k", GESAMT)
         self.assertEqual(e.werte, {**GERECHNET, "versuch": "261312", "ziel_ph": "7", "zielvolumen": "100", "rate": "100",
                                    "spuel_gasrate": "20", "spuel_minuten": "5", "current": "1.65", "minutes": "24.4"})
-        self.assertEqual(e.offen, ["gc_messungen"])           # alles andere kommt aus dem Plan
+        self.assertEqual(e.offen, [])                         # alles kommt aus dem Plan
         self.assertEqual(e.hinweise, [])
 
     def test_ohne_gc(self):
-        parameter = {k: v for k, v in GESAMT.items() if k not in ("versuch", "gc_messungen")}
+        parameter = {k: v for k, v in GESAMT.items() if k != "versuch"}
         plan = vp.Versuchsplan.laden(msii_vorlage(), "x.xlsx")
         e = plan.fuer_routine("gesamtversuch_1k_ohne_gc", parameter)
         self.assertEqual(e.werte, {**GERECHNET, "ziel_ph": "7", "zielvolumen": "100", "rate": "100",
