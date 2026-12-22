@@ -15,8 +15,9 @@
 #                    Anteil_i = Ratio_i / Summe der Ratio; Saeuren mit ; getrennt in "Carboxylic acid(s)",
 #                    Ratio in derselben Reihenfolge mit ; darunter. Nicht genannte Saeuren = 0 (entfallen).
 #   vol_leitsalz   = Supporting electrolyte concentration x Pool volume / 1        (Vorratsloesung 1 mol/L)
-#   vol_naoh       = Carboxylic acid concentration x Pool volume / (10 x 2)        (10 M NaOH; die 2 = HALBE
-#                    aequimolare Menge, so vom Labor vorgegeben - faellt sie weg, hier "/ 10" schreiben)
+#   vol_naoh       = Carboxylic acid concentration x Pool volume x 2 / 10 x 1,04   (10 M NaOH; x 2 = DOPPELTE
+#                    aequimolare Menge, dazu immer x 1,04 - Korrektur des Labors vom 22.12.2026, vorher stand
+#                    die 2 faelschlich im Nenner. Das Backend teilt fuer die Dosen wieder durch 1,04.)
 #   spuel_gasrate  = Analytics "max. flow rate" (das IST die Spuelrate, Auskunft Labor 17.12.2026)
 # Von Hand bleibt nur gc_messungen. Fest im Backend, keine Felder mehr: Spannungsgrenze 48 V, Toleranz 0,3 pH,
 # Pause zwischen den Zugaben 1 s, kein vorgelegtes Wasser (Mindestfuellstand 60 %).
@@ -75,9 +76,9 @@ routinen:
       vol_leitsalz:      { formel: "c * V / 1", einheit_routine: mL, runden: 3,
                            werte: { c: [Setup_parameter, Supporting electrolyte concentration], V: [Setup_parameter, Pool volume] },
                            hinweis: "Leitsalz-Konzentration x Gesamtvolumen / 1 (Vorratsloesung 1 mol/L)" }
-      vol_naoh:          { formel: "c * V / (10 * 2)", einheit_routine: mL, runden: 3,
+      vol_naoh:          { formel: "c * V * 2 / 10 * 1.04", einheit_routine: mL, runden: 3,
                            werte: { c: [Setup_parameter, Carboxylic acid concentration], V: [Setup_parameter, Pool volume] },
-                           hinweis: "Saeure-Konzentration x Gesamtvolumen / (10 x 2): halbe aequimolare Menge 10 M NaOH" }
+                           hinweis: "Saeure-Konzentration x Gesamtvolumen x 2 / 10 x 1,04: doppelte aequimolare Menge 10 M NaOH, x 1,04" }
       ziel_ph:           { suche: [Setup_parameter, pH value], einheit_routine: pH }
       zielvolumen:       { suche: [Setup_parameter, Pool volume], einheit_vorlage: mL, einheit_routine: mL,
                            hinweis: "daraus rechnet LABS auch das Post-Handling" }

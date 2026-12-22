@@ -16,7 +16,7 @@ GESAMT = {"versuch": "", "vol_c2": "mL", "vol_c3": "mL", "vol_nc4": "mL", "vol_n
           "vol_leitsalz": "mL", "vol_naoh": "mL", "ziel_ph": "pH", "zielvolumen": "mL", "rate": "mL/min",
           "spuel_gasrate": "mL/min", "spuel_minuten": "min", "current": "A", "minutes": "min",
           "gc_messungen": "Anzahl, 0 = durchgehend"}
-GERECHNET = {"vol_c2": "0", "vol_c3": "0", "vol_nc4": "0", "vol_nc5": "0", "vol_nc7": "0", "vol_nc8": "0", "vol_nc6": "6.247", "vol_leitsalz": "25", "vol_naoh": "2.5"}
+GERECHNET = {"vol_c2": "0", "vol_c3": "0", "vol_nc4": "0", "vol_nc5": "0", "vol_nc7": "0", "vol_nc8": "0", "vol_nc6": "6.247", "vol_leitsalz": "25", "vol_naoh": "10.4"}
 
 
 def msii_vorlage(**aenderungen):
@@ -67,7 +67,7 @@ class MsiiVorlageTests(unittest.TestCase):
         plan = vp.Versuchsplan.laden(msii_vorlage(), "x.xlsx")
         e = plan.fuer_routine("ansatz_neu", {"vol_nc6": "mL", "vol_leitsalz": "mL", "vol_naoh": "mL", "ziel_ph": "pH",
                                              "zielvolumen": "mL"})
-        self.assertEqual(e.werte, {"vol_nc6": "6.247", "vol_leitsalz": "25", "vol_naoh": "2.5", "ziel_ph": "7",
+        self.assertEqual(e.werte, {"vol_nc6": "6.247", "vol_leitsalz": "25", "vol_naoh": "10.4", "ziel_ph": "7",
                                    "zielvolumen": "100"})
 
     # Zeilen der Testvorlage: B5 Saeuren, B6 Ratio, B7 Konzentration, B8 Leitsalz, B10 Pool volume
@@ -93,7 +93,7 @@ class MsiiVorlageTests(unittest.TestCase):
         e = plan.fuer_routine("ansatz_neu", {**self.SAEUREN, "vol_naoh": "mL", "vol_leitsalz": "mL"})
         self.assertEqual(e.werte["vol_c2"], "4.293")         # 0,75 x 0,5 x 0,2 x 60,1 / 1,05
         self.assertEqual(e.werte["vol_nc8"], "3.962")        # 0,25 x 0,5 x 0,2 x 144,2 / 0,91
-        self.assertEqual((e.werte["vol_naoh"], e.werte["vol_leitsalz"]), ("5", "50"))
+        self.assertEqual((e.werte["vol_naoh"], e.werte["vol_leitsalz"]), ("20.8", "50"))   # 0,5 x 200 x 2 / 10 x 1,04
 
     def test_fehler_in_saeuren_oder_ratio_werden_gemeldet(self):
         for aenderung, text in (({"Setup_parameter!B5": "n-C6; C12"}, "'C12' ist nicht bekannt"),
@@ -110,11 +110,12 @@ class MsiiVorlageTests(unittest.TestCase):
     def test_leere_zelle_laesst_das_feld_offen(self):
         plan = vp.Versuchsplan.laden(msii_vorlage(**{"Setup_parameter!B8": None, "Setup_parameter!B5": None}), "x.xlsx")
         e = plan.fuer_routine("ansatz_neu", {"vol_nc6": "mL", "vol_leitsalz": "mL", "vol_naoh": "mL"})
-        self.assertEqual(e.werte, {"vol_naoh": "2.5"})
+        self.assertEqual(e.werte, {"vol_naoh": "10.4"})
         self.assertEqual(e.offen, ["vol_nc6", "vol_leitsalz"])
 
     def test_formel_rechnen_nur_rechnen(self):
         self.assertEqual(vp.formel_rechnen("c * V / (10 * 2)", {"c": 0.5, "V": 100}), 2.5)
+        self.assertAlmostEqual(vp.formel_rechnen("c * V * 2 / 10 * 1.04", {"c": 0.5, "V": 100}), 10.4)
         for boese in ("__import__('os')", "c ** 2", "x * 2", "c.real", "1/0"):
             self.assertRaises(vp.VorlageFehler, vp.formel_rechnen, boese, {"c": 1})
 
